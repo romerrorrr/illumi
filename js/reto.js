@@ -12,8 +12,8 @@ export async function reto() {
   const n = (await todos('notas')).find(x => !x.borrada && x.reto === r.id);
   const abrir = () => abrirHoja(n ? { nota: n } : { titulo: '¿Cómo te fue?', texto: '', ref: { id: 'reto-' + r.id, titulo: 'el reto de la semana' }, extra: { reto: r.id, etapa: 'prueba' } });
   const a = n?.archivos?.find(x => x.tipo !== 'video'), src = a && await urlDe(a.ruta);
-  return h('section', { className: 'reto' },
-    h('div', { className: 'encargo' }, dato(n ? 'Hecho' : `Esta semana, hasta el ${fechaDia(r.hasta)}`), h('h2', {}, r.titulo), h('p', {}, r.texto)),
-    n ? h('button', { type: 'button', className: 'resultado', 'aria-label': 'Abrir lo que hiciste', onclick: abrir }, src && foto(src, '', a.marcas), n.texto && h('span', {}, n.texto))
-      : [h('ol', { className: 'pasos' }, r.pasos.map(p => h('li', {}, p))), h('button', { type: 'button', className: 'boton', onclick: abrir }, 'Ya lo hice')]);
+  return h('section', { className: n ? 'reto hecho' : 'reto' },
+    h('button', { type: 'button', className: 'hoja-blanca', onclick: abrir }, src ? foto(src, n.texto || 'Lo que hiciste', a.marcas) : h('span', {}, n ? n.texto || 'Hecho' : 'Aquí va lo tuyo')),
+    h('div', { className: 'cedula' }, h('h2', {}, r.titulo), dato(n ? 'Hecho' : `Hasta el ${fechaDia(r.hasta)}`), !n && h('p', {}, r.texto),
+      !n && h('ol', { className: 'pasos' }, r.pasos.map(p => h('li', {}, p)))));
 }

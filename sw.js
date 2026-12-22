@@ -1,5 +1,5 @@
 // Sube VERSION en cada publicación para que el celular baje los archivos nuevos.
-const VERSION = 'illumi-5';
+const VERSION = 'illumi-6';
 const ARCHIVOS = ['./', 'css/estilo.css', 'js/app.js', 'js/almacen.js', 'js/cartas.js', 'js/cuaderno.js', 'js/diario.js', 'js/dibujo.js', 'js/feed.js', 'js/hoja.js', 'js/marcas.js', 'js/pared.js', 'js/reto.js', 'js/sincro.js', 'js/util.js', 'manifest.webmanifest',
   'iconos/simbolo.svg', 'iconos/icono-64.png', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
   'fuentes/unbounded-800.woff2', 'fuentes/manrope-400.woff2', 'fuentes/manrope-700.woff2'];

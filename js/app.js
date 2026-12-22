@@ -42,6 +42,12 @@ const vacio = () => llave.leer()
   ? [h('h1', {}, estado.error ? 'Sin ' : 'Un ', h('em', {}, estado.error ? 'conexión' : 'momento')), h('p', { className: 'vacio' }, estado.error ? estado.error.message + ' Prueba con otra red y toca Ajustes.' : 'Estoy bajando el feed de hoy.')]
   : [h('h1', {}, 'Conecta ', h('em', {}, 'tu diario')), verLlave()];
 
+/** Mientras se ve la portada, el menú es la barra roja. Después es el piso del estudio. */
+function enPortada() {
+  const r = $('.principal')?.getBoundingClientRect();
+  document.body.classList.toggle('en-portada', !!r && r.bottom > innerHeight / 2 && r.right > innerWidth / 2);
+}
+
 let ultimoHash, turno = 0;
 async function pintar() {
   const mio = ++turno;
@@ -52,7 +58,7 @@ async function pintar() {
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
-  const alto = scrollY;
+  const alto = scrollY, lado = vista.scrollLeft;
   vista.replaceChildren(...nodos.filter(Boolean));
   document.body.dataset.vista = seccion;
   for (const a of document.querySelectorAll('[data-seccion]')) {
@@ -61,13 +67,20 @@ async function pintar() {
   }
   if (seccion === 'cuaderno') alAbrir(cambio);
   if (seccion === 'pared') alColgar();
-  scrollTo(0, cambio ? (posiciones.get(hash) || 0) : alto);
+  const [y, x] = cambio ? posiciones.get(hash) || [0, 0] : [alto, lado];
+  scrollTo(0, y);
+  vista.scrollLeft = x;
+  enPortada();
   if (cambio && ultimoHash !== undefined) vista.focus({ preventScroll: true });
   ultimoHash = hash;
 }
 // Al volver de una lectura, el feed queda donde estaba.
 const posiciones = new Map();
-addEventListener('scroll', () => { if (ultimoHash === (location.hash.slice(1) || 'feed') && !ultimoHash.startsWith('leer')) posiciones.set(ultimoHash, scrollY); }, { passive: true });
+const alMover = () => { enPortada(); if (ultimoHash === (location.hash.slice(1) || 'feed') && !ultimoHash.startsWith('leer')) posiciones.set(ultimoHash, [scrollY, vista.scrollLeft]); };
+addEventListener('scroll', alMover, { passive: true });
+addEventListener('resize', () => enPortada());
+// De lado, el feed se recorre hacia la derecha.
+vista.addEventListener('scroll', alMover, { passive: true });
 addEventListener('hashchange', pintar);
 
 const escribiendo = () => vista.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);

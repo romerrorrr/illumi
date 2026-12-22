@@ -63,7 +63,7 @@ export async function verPared() {
     const poner = () => { e.style.cssText = `left:${x.sitio.x}px;top:${x.sitio.y}px;width:${x.sitio.w}px;z-index:${x.sitio.z || 0}`; };
     const asa = h('span', { className: 'asa', 'aria-hidden': 'true' });
     const e = h('button', { type: 'button', className: 'pieza ' + (x.tipo || ''), 'aria-label': (x.titulo || x.alt) + (moviendo ? '. Flechas para mover, más y menos para el tamaño' : ''), onclick: () => { if (!moviendo) x.abrir(); } },
-      foto(x.src, x.alt, x.marcas), x.titulo && h('strong', {}, x.titulo), x.texto && h('span', { className: 'cedula' }, x.texto), asa);
+      foto(x.src, x.alt, x.marcas), x.titulo && h('strong', {}, x.titulo), x.texto && h('span', { className: 'apunte' }, x.texto), asa);
     const soltar = () => { crecer(); x.guardar(x.sitio); };
     let inicio = null;
     e.onpointerdown = ev => {

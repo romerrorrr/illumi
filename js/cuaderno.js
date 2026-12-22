@@ -24,7 +24,7 @@ async function entrada(n) {
   }));
   const recorte = n.recorte?.imagen && await urlDe('feed/img/' + n.recorte.imagen);
   if (recorte) medios.unshift(pegado(recorte, 'foto', n.id, n.recorte.marcas));
-  return h('article', { className: n.recorte ? 'entrada-papel recorte' : 'entrada-papel', id: 'n' + n.id },
+  return h('article', { className: ['entrada-papel', n.recorte && 'recorte', medios.length === 1 && n.texto && n.texto.length <= 90 && 'al-lado'].filter(Boolean).join(' '), id: 'n' + n.id },
     medios,
     n.texto && h('p', { className: 'texto' }, conEnlaces(n.texto)),
     h('div', { className: 'pie' }, dato([etapaDe(n) !== 'semilla' && h('b', {}, etapaDe(n)[0].toUpperCase() + etapaDe(n).slice(1) + '. '), n.ref && `De ${n.ref.titulo}. `, n.pendiente && 'Por subir.'].filter(Boolean)),
@@ -62,8 +62,7 @@ export async function verCuaderno(dia) {
       d === hoy && dormida(notas),
       d === hoy && h('button', { type: 'button', className: 'blanco', onclick: () => abrirHoja() }, porDia.get(d) ? 'Sigue aquí…' : 'Toca la página y escribe…'),
       h('p', { className: 'folio' }, String(i + 1))))));
-  // La guarda solo se ve con el celular de lado, cuando el cuaderno se abre a dos páginas.
-  const libro = h('div', { className: 'libro', tabIndex: 0, 'aria-label': 'Páginas del cuaderno' }, h('div', { className: 'guarda', 'aria-hidden': 'true' }), paginas);
+  const libro = h('div', { className: 'libro', tabIndex: 0, 'aria-label': 'Páginas del cuaderno' }, paginas);
   libro.addEventListener('scroll', () => {
     if (girando) return;
     const ancho = paginas[0].offsetWidth;

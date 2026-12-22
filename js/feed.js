@@ -99,15 +99,15 @@ export async function verFeed(fecha) {
     h('h1', { className: 'oculto' }, 'Feed del ' + fechaDia(d.fecha)),
     h('article', { className: g && !g.borrada ? 'principal marcada' : 'principal' },
       h('a', { className: 'mirar', href: ir, tabIndex: -1, 'aria-hidden': 'true' }, await portada(p)),
-      h('div', { className: 'encima' }, dato(`${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
-        h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`)),
-      await alrededor(p)),
+      h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
+        h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
+    await alrededor(p),
     n === 0 && await reto(),
     ...await Promise.all(d.extras.map(async e => {
       const src = await urlDe('feed/img/' + e.imagen.archivo);
       return h('article', { className: 'extra' },
         h('button', { type: 'button', className: 'mirar', 'aria-label': 'Ver completa: ' + e.imagen.pie, onclick: () => src && ver(src, e.imagen.pie, { de: e, archivo: e.imagen.archivo }) }, await portada(e)),
-        h('div', { className: 'encima' }, dato(e.fuera && h('b', {}, 'Fuera de tu zona. '), `${e.autor}, ${e.anio}`), h('h2', {}, e.titulo),
+        h('div', { className: 'cedula' }, h('h2', {}, e.titulo), dato(`${e.autor}, ${e.anio}`), dato(e.medio), e.fuera && dato('Fuera de tu zona'),
         h('details', {}, h('summary', {}, 'Qué es esto'), h('p', {}, e.texto), h('p', {}, enlace(e.url, e.enlace))),
         await gusto(e)));
     })),
