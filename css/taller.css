@@ -1,9 +1,7 @@
 /* El Taller: el estudio en 3D para entrar y las mesas, que son lienzos sin bordes. */
 
 /* Estas pantallas no se desplazan nunca: solo se mueve lo de adentro */
-html:has([data-vista=taller],[data-vista=mesa]){overflow:hidden;overscroll-behavior:none}
-[data-vista=taller],[data-vista=mesa]{height:100%;overflow:hidden;overscroll-behavior:none}
-html.asentando,.asentando body{height:calc(100% + 2px)!important;overflow:visible!important}
+[data-vista=taller] #rollo,[data-vista=mesa] #rollo{overflow:hidden;overflow:clip}
 .estudio,.estudio:not(.plano) .cuarto,.mesa,.campo{overflow:clip!important}
 
 /* Panel que sube desde abajo */

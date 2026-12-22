@@ -1,8 +1,7 @@
-// En el iPhone, el teclado empuja la página hacia arriba y a veces no la devuelve al cerrarse.
+// En el iPhone, el teclado empuja la página hacia arriba y a veces no la devuelve.
 // Aquí se sube el panel para que el teclado no lo tape, y al terminar todo vuelve a su sitio.
 const v = window.visualViewport, raiz = document.documentElement;
 const campo = e => e?.matches?.('textarea,input:not([type=file])');
-const FIJAS = ['taller', 'mesa', 'cuaderno', 'ver'];
 let reloj;
 
 function asentar() {
@@ -10,13 +9,8 @@ function asentar() {
   reloj = setTimeout(() => {
     if (campo(document.activeElement) || v && v.scale > 1.01) return;
     raiz.style.removeProperty('--teclado');
-    const fija = FIJAS.includes(document.body.dataset.vista), y = fija ? 0 : scrollY;
-    if (!(v?.offsetTop > 0) && !(fija && scrollY > 0)) return;
-    // Un paso y de vuelta: el iPhone solo recoloca la página si de verdad se mueve.
-    raiz.classList.add('asentando');
-    scrollTo({ top: y + 1, behavior: 'instant' });
-    scrollTo({ top: y, behavior: 'instant' });
-    requestAnimationFrame(() => raiz.classList.remove('asentando'));
+    // La página no se desplaza nunca; si algo la movió, vuelve a cero.
+    if (scrollY || document.body.scrollTop || v?.offsetTop > 0) { scrollTo(0, 0); document.body.scrollTop = 0; }
   }, 120);
 }
 v?.addEventListener('resize', () => {
@@ -27,6 +21,7 @@ v?.addEventListener('resize', () => {
 addEventListener('focusout', e => { if (campo(e.target)) asentar(); });
 addEventListener('orientationchange', asentar);
 addEventListener('hashchange', asentar);
+addEventListener('scroll', asentar, { passive: true });
 document.addEventListener('close', asentar, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) asentar(); });
 
