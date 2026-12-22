@@ -1,7 +1,7 @@
 // Sube VERSION en cada publicación para que el celular baje los archivos nuevos.
-const VERSION = 'illumi-6';
+const VERSION = 'illumi-7';
 const ARCHIVOS = ['./', 'css/estilo.css', 'js/app.js', 'js/almacen.js', 'js/cartas.js', 'js/cuaderno.js', 'js/diario.js', 'js/dibujo.js', 'js/feed.js', 'js/hoja.js', 'js/marcas.js', 'js/pared.js', 'js/reto.js', 'js/sincro.js', 'js/util.js', 'manifest.webmanifest',
-  'iconos/simbolo.svg', 'iconos/icono-64.png', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
+  'iconos/simbolo.svg', 'iconos/illumi-64.png', 'iconos/illumi-180.png', 'iconos/illumi-192.png', 'iconos/illumi-512.png',
   'fuentes/unbounded-800.woff2', 'fuentes/manrope-400.woff2', 'fuentes/manrope-700.woff2'];
 
 self.addEventListener('install', e => e.waitUntil(
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch { /* Aviso sin contenido. */ }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'illumi', { body: d.texto || '', icon: 'iconos/icono-192.png' }));
+  e.waitUntil(self.registration.showNotification(d.titulo || 'illumi', { body: d.texto || '', icon: 'iconos/illumi-192.png' }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

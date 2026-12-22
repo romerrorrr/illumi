@@ -14,7 +14,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--muro);-webkit-text-size-adjust:100%}
+html{background:var(--muro);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 body{
   margin:0 auto;max-width:680px;min-height:100svh;color:var(--tinta);
   font:400 17px/1.5 Manrope,system-ui,sans-serif;
@@ -29,7 +29,10 @@ h1{font-weight:700;font-size:30px;line-height:1.15;overflow-wrap:break-word;text
 h1 em{font-style:normal}
 h2{font-weight:700;font-size:26px;line-height:1.2;text-wrap:balance}
 main>h1{margin:32px 0 24px}
-:focus-visible{outline:2px solid var(--rojo);outline-offset:3px}
+/* El contorno solo aparece al moverse con teclado: con el dedo, el iPhone lo pintaba sobre cualquier cosa tocada. */
+:focus{outline:0}
+.teclado :focus-visible{outline:2px solid var(--rojo);outline-offset:3px}
+.teclado main:focus-visible{outline:0}
 .dato{font-size:15px;line-height:1.4;color:var(--gris)}
 .dato b{color:var(--tinta)}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -252,7 +255,7 @@ dialog .nota,dialog label{color:var(--gris)}
 .tira .lineal{margin-left:14px}
 .adjuntar{position:relative;color:var(--tinta)!important;text-decoration:underline;text-underline-offset:4px;padding:10px 0;cursor:pointer}
 .adjuntar input{position:absolute;inset:0;min-height:0;opacity:0;cursor:pointer}
-.adjuntar:focus-within{outline:2px solid var(--rojo);outline-offset:3px}
+.teclado .adjuntar:focus-within{outline:2px solid var(--rojo);outline-offset:3px}
 #dibujo[open]{display:flex;flex-direction:column;gap:8px;overflow:hidden}
 .lienzo{position:relative;flex:1;min-height:0;min-width:0;margin-inline:calc(-1*var(--izq)) calc(-1*var(--der))}
 .lienzo>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}

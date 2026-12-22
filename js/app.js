@@ -1,6 +1,6 @@
 import { llave } from './diario.js';
 import { estado, alCambiar, sincronizar, pendientes, anotar } from './sincro.js';
-import { h } from './util.js';
+import { h, avisar } from './util.js';
 import { verFeed, verLectura } from './feed.js';
 import { verCuaderno, verIndice, alAbrir } from './cuaderno.js';
 import { verPared, alColgar, enMano } from './pared.js';
@@ -24,6 +24,11 @@ function verLlave() {
   h('button', { className: 'boton', type: 'submit' }, 'Conectar'));
 }
 
+async function copiarLlave() {
+  try { await navigator.clipboard.writeText(llave.leer()); avisar('Llave copiada. No la pegues en ningún chat.'); }
+  catch { avisar('No se pudo copiar la llave.'); }
+}
+
 async function verAjustes() {
   const n = await pendientes();
   const cuando = estado.ultima ? new Date(estado.ultima).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : null;
@@ -35,6 +40,10 @@ async function verAjustes() {
       n > 0 && h('p', { className: 'nota' }, n === 1 ? 'Hay 1 cosa guardada en el celular por subir.' : `Hay ${n} cosas guardadas en el celular por subir.`),
       llave.leer() && h('button', { type: 'button', className: 'boton', disabled: estado.andando, onclick: sincronizar }, 'Actualizar')),
     h('section', { className: 'bloque' }, h('p', { className: 'frase' }, llave.leer() ? 'Cambiar la llave' : 'Conecta tu diario'), verLlave()),
+    llave.leer() && h('section', { className: 'bloque' },
+      h('p', { className: 'frase' }, 'Instalar la app de nuevo'),
+      h('p', { className: 'nota' }, 'Copia tu llave, agrega illumi otra vez a la pantalla de inicio y pégala ahí. Tus notas bajan solas.'),
+      h('button', { type: 'button', className: 'boton', onclick: copiarLlave }, 'Copiar mi llave')),
   ];
 }
 
@@ -102,6 +111,10 @@ async function mudar() {
   for (const n of JSON.parse(localStorage.getItem('illumi.notas') || '[]')) if (!n.subida) await anotar('notas', { id: n.id, texto: n.texto, creada: n.creada });
   for (const k of ['notas', 'pruebas', 'sinInstalar']) localStorage.removeItem('illumi.' + k);
 }
+
+// El contorno de foco se muestra solo a quien usa teclado.
+addEventListener('keydown', e => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('teclado'); }, true);
+addEventListener('pointerdown', () => document.documentElement.classList.remove('teclado'), true);
 
 addEventListener('online', sincronizar);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
