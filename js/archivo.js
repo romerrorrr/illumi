@@ -7,7 +7,18 @@ import { subrayados, respuestas, tarjetaRespuesta, PARA, irA, cita } from './sub
 
 const formas = new Map();
 const medir = src => formas.has(src) ? formas.get(src) : new Promise(si => { const i = new Image(); i.onload = () => { formas.set(src, i.naturalHeight / i.naturalWidth); si(formas.get(src)); }; i.onerror = () => si(null); i.src = src; });
+const medirVideo = src => formas.has(src) ? formas.get(src) : new Promise(si => {
+  const v = document.createElement('video'), dar = f => { formas.set(src, f); si(f); };
+  v.muted = true; v.preload = 'metadata';
+  v.onloadedmetadata = () => dar(v.videoHeight / v.videoWidth || .56);
+  v.onerror = () => dar(.56);
+  setTimeout(() => dar(formas.get(src) || .56), 2500);
+  v.src = src;
+});
 const diaDe = iso => new Date(iso).toLocaleDateString('sv');
+
+/** Un video quieto en su primer cuadro. */
+export const cuadro = x => h('span', { className: 'foto quieto', style: `aspect-ratio:1/${x.forma || .56}` }, h('video', { src: x.src + '#t=0.05', muted: true, playsInline: true, preload: 'metadata', tabIndex: -1, onloadedmetadata: e => { const v = e.target; if (v.videoWidth) v.parentNode.style.aspectRatio = `${v.videoWidth}/${v.videoHeight}`; } }), h('span', { className: 'dato' }, 'Video'));
 
 /** Las imágenes guardadas: lo que gustó, lo marcado y lo propio. También sirven para llevarlas a una mesa. */
 export async function piezas() {
@@ -22,10 +33,10 @@ export async function piezas() {
   for (const n of (await todos('notas')).filter(x => !x.borrada)) {
     const base = { que: 'nota', de: n.ref?.id, cuando: n.creada, alt: n.texto || 'De tu cuaderno', texto: n.texto };
     if (n.recorte?.imagen && n.recorte.marcas) lista.push({ ...base, ruta: 'feed/img/' + n.recorte.imagen, marcas: n.recorte.marcas });
-    for (const a of (n.archivos || []).filter(x => x.tipo !== 'video')) lista.push({ ...base, ruta: a.ruta, tipo: a.tipo, marcas: a.marcas });
+    for (const a of n.archivos || []) lista.push({ ...base, ruta: a.ruta, tipo: a.tipo, marcas: a.marcas, ...(a.tipo === 'video' && { abrir: () => { location.hash = `#cuaderno/${diaDe(n.creada)}~${n.id}`; } }) });
   }
   return (await Promise.all(lista.map(async x => {
-    const src = await urlDe(x.ruta), forma = src && await medir(src);
+    const src = await urlDe(x.ruta), forma = src && await (x.tipo === 'video' ? medirVideo : medir)(src);
     return forma && { ...x, src, forma, abrir: x.abrir || (() => ver(src, x.alt, { marcas: x.marcas })) };
   }))).filter(Boolean).sort((a, b) => a.cuando.localeCompare(b.cuando));
 }
@@ -58,7 +69,7 @@ export async function verArchivo(dato_) {
   const muro = h('div', { className: 'muro-archivo' }), chips = h('div', { className: 'chips' }), paras = h('div', { className: 'chips' });
   const chip = (k, valor, texto) => h('button', { type: 'button', 'aria-pressed': String(busca[k] === valor), onclick: () => { busca[k] = busca[k] === valor ? '' : valor; if (k === 'que') busca.para = ''; filtrar(); } }, texto);
   const pieza = x => h('button', { type: 'button', className: `pieza ${x.src ? 'imagen' : x.frase ? 'frase-sub' : 'escrito'} ${x.tipo || ''}`, onclick: x.abrir },
-    x.src && foto(x.src, x.alt, x.marcas), x.frase && h('span', { className: 'cita' }, h('mark', {}, x.frase.length > 220 ? x.frase.slice(0, 220) + '…' : x.frase)), x.escrito && h('span', { className: 'cita' }, x.escrito.length > 220 ? x.escrito.slice(0, 220) + '…' : x.escrito),
+    x.src && (x.tipo === 'video' ? cuadro(x) : foto(x.src, x.alt, x.marcas)), x.frase && h('span', { className: 'cita' }, h('mark', {}, x.frase.length > 220 ? x.frase.slice(0, 220) + '…' : x.frase)), x.escrito && h('span', { className: 'cita' }, x.escrito.length > 220 ? x.escrito.slice(0, 220) + '…' : x.escrito),
     x.titulo && h('span', { className: 'dato' }, x.titulo), x.texto && h('span', { className: 'apunte' }, x.texto));
   const alto = x => (x.src ? x.forma : 0) + ((x.frase || x.escrito || '').slice(0, 220).length / 26 * .16) + (x.titulo ? .15 : 0) + ((x.texto || '').length / 30 * .12) + .25;
 

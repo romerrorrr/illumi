@@ -6,7 +6,7 @@ import { achicar, MAX_VIDEO } from './hoja.js';
 import { dibujar } from './dibujo.js';
 import { foto } from './marcas.js';
 import { ver } from './feed.js';
-import { piezas as deLaPared } from './archivo.js';
+import { piezas as deLaPared, cuadro } from './archivo.js';
 import { panel, pedirTexto } from './panel.js';
 import { leerMesa, guardarMesa, cerrarMesa, ultima, faltaBajar, mesas, llevar } from './mesas.js';
 import { paraMesa, notaDe, cambiar as cambiarSubrayado } from './subrayar.js';
@@ -497,13 +497,13 @@ function armar(guardada) {
       for (const x of marcadas) {
         if (x.creada) { nuevas.push({ tipo: 'nota', texto: x.texto, papel: 'blanco', t: 18, cuando: x.creada }); continue; }
         let ruta = x.ruta;
-        if (!ruta.startsWith('feed/')) { const a = await uno('archivos', ruta); ruta = await guardarArchivo(new Blob([a.datos], { type: a.tipo }), x.tipo === 'dibujo' ? 'dibujo' : 'foto', a.tipo); }
-        nuevas.push({ tipo: x.tipo === 'dibujo' ? 'dibujo' : 'foto', ruta, f: x.forma, marcas: x.marcas, cuando: x.cuando, ...(x.titulo && { texto: x.titulo }) });
+        if (!ruta.startsWith('feed/')) { const a = await uno('archivos', ruta); ruta = await guardarArchivo(new Blob([a.datos], { type: a.tipo }), x.tipo === 'dibujo' || x.tipo === 'video' ? x.tipo : 'foto', a.tipo); }
+        nuevas.push({ tipo: x.tipo === 'dibujo' || x.tipo === 'video' ? x.tipo : 'foto', ruta, f: x.forma, marcas: x.marcas, cuando: x.cuando, ...(x.titulo && { texto: x.titulo }) });
       }
       p.cerrar(); ponerPiezas(nuevas);
     } }, 'Poner en la mesa');
     const boton = (x, ...n) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: e => { const b = e.currentTarget, si = !marcadas.has(x); si ? marcadas.add(x) : marcadas.delete(x); b.setAttribute('aria-pressed', String(si)); listo.disabled = !marcadas.size; listo.textContent = marcadas.size > 1 ? `Poner ${marcadas.size} en la mesa` : 'Poner en la mesa'; } }, ...n);
-    p.llenar(h('div', { className: 'escoger' }, imgs.map(x => boton(x, h('img', { src: x.src, alt: x.titulo || x.alt, loading: 'lazy' })))), notas.length > 0 && dato('Notas'),
+    p.llenar(h('div', { className: 'escoger' }, imgs.map(x => boton(x, x.tipo === 'video' ? cuadro(x) : h('img', { src: x.src, alt: x.titulo || x.alt, loading: 'lazy' })))), notas.length > 0 && dato('Notas'),
       h('div', { className: 'escoger-notas' }, notas.map(n => boton(n, n.texto.slice(0, 140)))), h('div', { className: 'fija-abajo' }, listo));
   }
 

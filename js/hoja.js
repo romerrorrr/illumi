@@ -70,7 +70,7 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
     for (const f of elegidos) {
       try {
         const video = f.type.startsWith('video/');
-        if (video && f.size > MAX_VIDEO) { problema = 'Ese video pesa más de 25 MB. Recórtalo y prueba otra vez.'; continue; }
+        if (video && f.size > MAX_VIDEO) { problema = 'Ese video pesa más de 25 MB, unos 20 segundos. Recórtalo en Fotos y prueba otra vez.'; continue; }
         const b = video ? f : await achicar(f);
         await pegar(b, video ? 'video' : 'foto', !video ? 'jpg' : f.type === 'video/mp4' ? 'mp4' : 'mov');
       } catch { problema = 'No pude abrir ese archivo.'; }
