@@ -34,6 +34,12 @@ export function avisar(texto, accion) {
   reloj = setTimeout(() => a.replaceChildren(), accion ? 7000 : 3000);
 }
 
+/* Si se cierra la app a media frase, lo escrito se guarda antes de irse. */
+const abiertos = new Map();
+const guardarTodo = () => { for (const [campo, listo] of abiertos) campo.isConnected ? listo() : abiertos.delete(campo); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) guardarTodo(); });
+addEventListener('pagehide', guardarTodo);
+
 /** Un campo para escribir que siempre dice si ya quedó guardado. Se guarda solo al parar de escribir, y también con el botón. */
 export function escribible({ id, valor = '', ayuda = '', nombre, guardar }) {
   let guardado = valor.trim(), espera;
@@ -44,6 +50,7 @@ export function escribible({ id, valor = '', ayuda = '', nombre, guardar }) {
   const listo = async () => { clearTimeout(espera); const v = campo.value.trim(); if (v !== guardado) { await guardar(v); guardado = v; } poner(); };
   campo.addEventListener('input', () => { crecer(); poner(); clearTimeout(espera); espera = setTimeout(listo, 1500); });
   campo.addEventListener('change', listo);
+  campo.addEventListener('focus', () => abiertos.set(campo, listo));
   campo.addEventListener('focus', crecer);
   // "Listo" en el teclado guarda y lo cierra.
   campo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); campo.blur(); } });

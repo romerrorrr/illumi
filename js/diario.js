@@ -76,6 +76,10 @@ export async function escribir(ruta, contenido, mensaje, sha, repetir = true) {
 }
 
 export async function borrar(ruta, mensaje) {
-  const sha = await shaActual(ruta);
-  if (sha) await pedir(`/contents/${ruta}`, { method: 'DELETE', body: JSON.stringify({ message: mensaje, sha }) });
+  for (let vez = 0; ; vez++) {
+    const sha = await shaActual(ruta);
+    if (!sha) return;
+    try { await pedir(`/contents/${ruta}`, { method: 'DELETE', body: JSON.stringify({ message: mensaje, sha }) }); return; }
+    catch (e) { if (e.tipo !== 'choque' || vez) throw e; }
+  }
 }

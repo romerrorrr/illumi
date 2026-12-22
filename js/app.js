@@ -146,7 +146,8 @@ addEventListener('keydown', e => { if (e.key === 'Tab' || e.key.startsWith('Arro
 addEventListener('pointerdown', () => document.documentElement.classList.remove('teclado'), true);
 
 addEventListener('online', sincronizar);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+// Al irse también: lo último que hizo tiene que estar en el diario antes de que se prepare el feed.
+document.addEventListener('visibilitychange', sincronizar);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) {
   const habia = !!navigator.serviceWorker.controller;
