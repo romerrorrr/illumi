@@ -5,9 +5,9 @@ import { h, mono, avisar } from './util.js';
 import { abrirHoja } from './hoja.js';
 import { dias, imagen, gusto, minutos } from './feed.js';
 
-const guardar = (texto, p) => async () => {
+const guardar = (texto, p, img) => async () => {
   const creada = new Date().toISOString();
-  const nota = { id: creada.replace(/\D/g, '').slice(0, 17), texto, creada, archivos: [], ref: { id: p.id, titulo: p.titulo } };
+  const nota = { id: creada.replace(/\D/g, '').slice(0, 17), texto, creada, archivos: [], ref: { id: p.id, titulo: p.titulo }, recorte: { imagen: img?.archivo || null } };
   await anotar('notas', nota);
   avisar('Guardado en tu cuaderno.', { texto: 'Deshacer', hacer: () => anotar('notas', { ...nota, borrada: true }) });
 };
@@ -52,7 +52,7 @@ export async function verCartas(id) {
     c.imagen && await imagen(c.imagen),
     h('div', { className: 'dice' }, contenido[c.tipo](c)),
     h('div', { className: 'fila separada' }, paso(i + 1),
-      h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p) }, 'Guardar')))));
+      h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p, c.imagen) }, 'Guardar')))));
 
   const prueba = h('section', { className: 'carta papel' },
     h('div', { className: 'dice' }, h('p', { className: 'riso' }, p.prueba.titulo), h('ol', {}, p.prueba.pasos.map(t => h('li', {}, t))),

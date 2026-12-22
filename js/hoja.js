@@ -2,6 +2,9 @@
 import { poner, quitar, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, avisar } from './util.js';
+import { dibujar } from './dibujo.js';
+
+export const ETAPAS = ['semilla', 'prueba', 'obra'];
 
 const MAX_VIDEO = 25 * 1024 * 1024;
 const BORRADOR = 'illumi.borrador';
@@ -32,17 +35,25 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
   let archivos = [...(nota?.archivos || [])];
   const nuevos = [];
   let guardada = false;
+  let etapa = nota?.etapa || extra?.etapa || 'semilla';
 
-  const campo = h('textarea', { id: 'texto', rows: 7, value: nota ? nota.texto : inicial ?? (ref ? '' : localStorage.getItem(BORRADOR) || ''), placeholder: 'Aunque sea mala. Usa #etiquetas si quieres.' });
+  const campo = h('textarea', { id: 'texto', value: nota ? nota.texto : inicial ?? (ref ? '' : localStorage.getItem(BORRADOR) || ''), placeholder: 'Aunque sea mala…' });
   const suelta = !nota && !ref && inicial == null;
   if (suelta) campo.addEventListener('input', () => localStorage.setItem(BORRADOR, campo.value));
   const mensaje = h('p', { role: 'status', className: 'nota' });
   const tira = h('div', { className: 'tira' });
   const pintar = async () => tira.replaceChildren(...await Promise.all(archivos.map(async a => {
     const src = await urlDe(a.ruta);
-    return h('div', {}, a.tipo === 'video' ? h('video', { src, muted: true, playsInline: true, preload: 'metadata' }) : h('img', { src, alt: 'Foto' }),
+    return h('div', { className: a.tipo }, a.tipo === 'video' ? h('video', { src, muted: true, playsInline: true, preload: 'metadata' }) : h('img', { src, alt: 'Foto' }),
       h('button', { type: 'button', className: 'lineal', onclick: () => { archivos = archivos.filter(x => x !== a); pintar(); } }, 'Quitar'));
   })));
+
+  const pegar = async (b, tipo, ext) => {
+    const ruta = `archivos/${id}-${Date.now()}-${nuevos.length}.${ext}`;
+    await poner('archivos', { ruta, tipo: b.type, datos: await b.arrayBuffer(), subido: false });
+    nuevos.push(ruta);
+    archivos.push({ ruta, tipo });
+  };
 
   const elegir = h('input', { type: 'file', id: 'archivo', accept: 'image/*,video/*', multiple: true, onchange: async () => {
     const elegidos = [...elegir.files];
@@ -54,11 +65,7 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
         const video = f.type.startsWith('video/');
         if (video && f.size > MAX_VIDEO) { problema = 'Ese video pesa más de 25 MB. Recórtalo y prueba otra vez.'; continue; }
         const b = video ? f : await achicar(f);
-        const ext = !video ? 'jpg' : f.type === 'video/mp4' ? 'mp4' : 'mov';
-        const ruta = `archivos/${id}-${Date.now()}-${nuevos.length}.${ext}`;
-        await poner('archivos', { ruta, tipo: b.type, datos: await b.arrayBuffer(), subido: false });
-        nuevos.push(ruta);
-        archivos.push({ ruta, tipo: video ? 'video' : 'foto' });
+        await pegar(b, video ? 'video' : 'foto', !video ? 'jpg' : f.type === 'video/mp4' ? 'mp4' : 'mov');
       } catch { problema = 'No pude abrir ese archivo.'; }
     }
     mensaje.textContent = problema;
@@ -79,7 +86,7 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
     guardada = true;
     const sobran = (nota?.archivos || []).filter(a => !archivos.some(b => b.ruta === a.ruta)).map(a => a.ruta);
     await anotar('notas', {
-      ...nota, ...extra, id, texto, creada, archivos, ref: nota ? nota.ref : ref,
+      ...nota, ...extra, id, texto, creada, archivos, etapa, ref: nota ? nota.ref : ref,
       ...(nota && { editada: new Date().toISOString() }),
       ...((sobran.length || nota?.sobran) && { sobran: [...(nota?.sobran || []), ...sobran] }),
     });
@@ -89,8 +96,13 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
   } },
   h('div', { className: 'fila separada' }, h('button', { type: 'button', className: 'lineal', onclick: cerrar }, 'Cerrar'), h('button', { type: 'submit', className: 'boton' }, 'Guardar')),
   h('label', { htmlFor: 'texto', className: 'frase' }, titulo || (nota ? 'Editar nota' : ref ? `¿Qué le robas a ${ref.titulo}?` : 'Una idea')),
-  campo, tira,
+  tira, campo,
+  h('div', { className: 'etapas', role: 'group', 'aria-label': 'Etapa de la idea' }, ETAPAS.map(x => h('button', { type: 'button', 'aria-pressed': String(x === etapa), onclick: e => {
+    etapa = x;
+    for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
+  } }, x))),
   h('div', { className: 'fila separada' }, h('label', { className: 'adjuntar' }, elegir, 'Foto o video'),
+    h('button', { type: 'button', className: 'lineal', onclick: async () => { const b = await dibujar(); if (b) { await pegar(b, 'dibujo', 'png'); pintar(); } } }, 'Dibujar'),
     nota && h('button', { type: 'button', className: 'lineal', onclick: async () => {
       await anotar('notas', { ...nota, borrada: true });
       cerrar();

@@ -1,8 +1,9 @@
 import { llave } from './diario.js';
 import { estado, alCambiar, sincronizar, pendientes, anotar } from './sincro.js';
 import { h } from './util.js';
-import { verFeed, verLectura, verGustos } from './feed.js';
-import { verCuaderno } from './cuaderno.js';
+import { verFeed, verLectura } from './feed.js';
+import { verCuaderno, verIndice, alAbrir } from './cuaderno.js';
+import { verPared } from './pared.js';
 import { verCartas } from './cartas.js';
 import './hoja.js';
 
@@ -47,7 +48,7 @@ async function pintar() {
   const hash = location.hash.slice(1) || 'feed';
   const [seccion, dato] = hash.split('/');
   const nodos = await ({
-    ver: () => verCartas(dato), leer: () => verLectura(dato), gustos: verGustos, cuaderno: verCuaderno, ajustes: verAjustes,
+    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: verPared, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes,
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
@@ -55,9 +56,10 @@ async function pintar() {
   vista.replaceChildren(...nodos.filter(Boolean));
   document.body.dataset.vista = seccion;
   for (const a of document.querySelectorAll('[data-seccion]')) {
-    const aqui = a.dataset.seccion === (['ver', 'leer', 'gustos'].includes(seccion) ? 'feed' : seccion);
+    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', indice: 'cuaderno' }[seccion] || seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
+  if (seccion === 'cuaderno') alAbrir(cambio);
   scrollTo(0, cambio ? (posiciones.get(hash) || 0) : alto);
   if (cambio && ultimoHash !== undefined) vista.focus({ preventScroll: true });
   ultimoHash = hash;
