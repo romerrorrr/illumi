@@ -10,6 +10,8 @@ export const ETAPAS = ['semilla', 'prueba', 'obra'];
 
 export const MAX_VIDEO = 25 * 1024 * 1024;
 const BORRADOR = 'illumi.borrador';
+/** Lo que va a medias se guarda aparte por cada referente. Lo que ya traía texto o imagen no lleva borrador. */
+const borradorDe = ({ nota, ref, inicial, extra }) => nota || inicial || extra?.recorte ? null : ref ? `${BORRADOR}.${extra?.cuentamelo ? 'cuento.' : ''}${ref.id}` : BORRADOR;
 const hoja = document.querySelector('#hoja');
 const nuevoId = iso => iso.replace(/\D/g, '').slice(0, 17);
 
@@ -39,9 +41,9 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra, alGu
   let guardada = false;
   let etapa = nota?.etapa || extra?.etapa || 'semilla';
 
-  const campo = h('textarea', { id: 'texto', value: nota ? nota.texto : inicial ?? (ref ? '' : localStorage.getItem(BORRADOR) || ''), placeholder: 'Aunque sea mala…' });
-  const suelta = !nota && !ref && inicial == null;
-  if (suelta) campo.addEventListener('input', () => localStorage.setItem(BORRADOR, campo.value));
+  const borrador = borradorDe({ nota, ref, inicial, extra });
+  const campo = h('textarea', { id: 'texto', value: nota ? nota.texto : inicial || (borrador && localStorage.getItem(borrador)) || '', placeholder: 'Aunque sea mala…' });
+  if (borrador) campo.addEventListener('input', () => localStorage.setItem(borrador, campo.value));
   const mensaje = h('p', { role: 'status', className: 'nota' });
   const tira = h('div', { className: 'tira' });
   const recorte = nota?.recorte || extra?.recorte;
@@ -98,7 +100,7 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra, alGu
       ...((sobran.length || nota?.sobran) && { sobran: [...(nota?.sobran || []), ...sobran] }),
     };
     await anotar('notas', queda);
-    if (suelta) localStorage.removeItem(BORRADOR);
+    if (borrador) localStorage.removeItem(borrador);
     cerrar();
     avisar('Guardado en tu cuaderno.');
     alGuardar?.(queda);

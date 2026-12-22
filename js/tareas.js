@@ -22,7 +22,12 @@ export async function tareaDeHoy() {
   if (!p?.prueba) return null;
   let g = {}; try { g = JSON.parse(localStorage.getItem(CUAL)) || {}; } catch { /* La primera. */ }
   const opciones = [p.prueba, ...(p.prueba.otras || []), ...SIEMPRE], n = g.dia === hoy() ? g.n % opciones.length : 0;
-  return { ...opciones[n], ref: { id: p.id, titulo: p.titulo }, hecha: (await hechos()).find(x => x.de?.tarea === hoy()), otra: () => { localStorage.setItem(CUAL, JSON.stringify({ dia: hoy(), n: n + 1 })); } };
+  return { ...opciones[n], ref: { id: p.id, titulo: p.titulo }, hecha: (await hechos()).find(x => x.de?.tarea === hoy()), otra: async () => {
+    localStorage.setItem(CUAL, JSON.stringify({ dia: hoy(), n: n + 1 }));
+    // Las que deja pasar dicen qué tareas no le dan ganas.
+    const antes = await uno('senales', p.id);
+    await anotar('senales', { ...antes, id: p.id, titulo: p.titulo, cuando: new Date().toISOString(), paso: [...new Set([...(antes?.paso || []), opciones[n].titulo])] });
+  } };
 }
 /** Marca hecha la tarea de un día. "Cuéntamelo" se escribe en el cuaderno y se responde en el próximo feed. */
 export function hacerTarea(t, dia = hoy()) {

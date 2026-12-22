@@ -22,36 +22,44 @@ export const pendientes = async () => (await Promise.all(Object.keys(MIAS).map(t
 /** Lo que va a GitHub, sin los datos que solo usa el celular. */
 const limpio = ({ id, pendiente, version, sha, subida, borrada, ...resto }) => resto;
 
-async function subir(tabla) {
-  for (const cosa of (await todos(tabla)).filter(x => x.pendiente)) {
-    const ruta = `${tabla}/${cosa.id}.json`;
-    let sha;
-    if (cosa.borrada) {
-      for (const a of cosa.archivos || []) await borrar(a.ruta, 'Quitar archivo');
-      await borrar(ruta, 'Quitar');
-    } else {
-      for (const a of cosa.archivos || []) {
-        const g = await uno('archivos', a.ruta);
-        if (g && !g.subido) {
-          await escribir(a.ruta, g.datos, 'Archivo del cuaderno');
-          await poner('archivos', { ...g, subido: true });
-        }
+async function subirUna(tabla, cosa) {
+  const ruta = `${tabla}/${cosa.id}.json`;
+  let sha;
+  if (cosa.borrada) {
+    for (const a of cosa.archivos || []) await borrar(a.ruta, 'Quitar archivo');
+    await borrar(ruta, 'Quitar');
+  } else {
+    for (const a of cosa.archivos || []) {
+      const g = await uno('archivos', a.ruta);
+      if (g && !g.subido) {
+        await escribir(a.ruta, g.datos, 'Archivo del cuaderno');
+        await poner('archivos', { ...g, subido: true });
       }
-      for (const r of cosa.sobran || []) await borrar(r, 'Quitar archivo');
-      const { sobran, ...datos } = limpio(cosa);
-      sha = await escribir(ruta, datos, MIAS[tabla], cosa.sha);
     }
-    // Si rom la cambió mientras subía, queda pendiente para la próxima vuelta.
-    const ahora = await uno(tabla, cosa.id);
-    if (ahora?.version !== cosa.version) { if (ahora) await poner(tabla, { ...ahora, sha }); continue; }
-    if (cosa.borrada) {
-      for (const a of cosa.archivos || []) await quitar('archivos', a.ruta);
-      await quitar(tabla, cosa.id);
-    } else {
-      const { sobran, ...queda } = cosa;
-      await poner(tabla, { ...queda, sha, pendiente: false, subida: Date.now() });
-    }
+    for (const r of cosa.sobran || []) await borrar(r, 'Quitar archivo');
+    const { sobran, ...datos } = limpio(cosa);
+    sha = await escribir(ruta, datos, MIAS[tabla], cosa.sha);
   }
+  // Si rom la cambió mientras subía, queda pendiente para la próxima vuelta.
+  const ahora = await uno(tabla, cosa.id);
+  if (ahora?.version !== cosa.version) { if (ahora) await poner(tabla, { ...ahora, sha }); return; }
+  if (cosa.borrada) {
+    for (const a of cosa.archivos || []) await quitar('archivos', a.ruta);
+    await quitar(tabla, cosa.id);
+  } else {
+    const { sobran, ...queda } = cosa;
+    await poner(tabla, { ...queda, sha, pendiente: false, subida: Date.now() });
+  }
+}
+
+/** Una cosa que GitHub no acepta no detiene a las demás. Devuelve el primer problema, si hubo. */
+async function subir(tabla) {
+  let falla = null;
+  for (const cosa of (await todos(tabla)).filter(x => x.pendiente)) {
+    try { await subirUna(tabla, cosa); }
+    catch (e) { if (['red', 'llave', 'permiso', 'no-esta'].includes(e.tipo)) throw e; falla ??= e; }
+  }
+  return falla;
 }
 
 async function bajarTabla(tabla, arbol) {
@@ -114,16 +122,24 @@ async function bajarArchivos(arbol) {
   }
 }
 
-let otra = false;
+let otra = false, reintento, fallas = 0;
+/** Si algo no pudo subir, prueba otra vez solo: a los 30 segundos, al minuto, y así hasta cada 5 minutos. */
+function reintentar() {
+  clearTimeout(reintento);
+  if (!estado.error) { fallas = 0; return; }
+  if (estado.error.tipo !== 'llave') reintento = setTimeout(sincronizar, Math.min(300, 30 * 2 ** fallas++) * 1000);
+}
 export async function sincronizar() {
   if (!llave.leer()) return;
   if (estado.andando) { otra = true; return; }
   estado.andando = true;
   contar('estado');
   try {
+    let falla;
     do {
       otra = false;
-      for (const t of Object.keys(MIAS)) await subir(t);
+      falla = null;
+      for (const t of Object.keys(MIAS)) { const f = await subir(t); falla ??= f; }
       const arbol = await listar();
       await bajarDias(arbol);
       for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual']) await bajarTabla(t, arbol);
@@ -131,13 +147,14 @@ export async function sincronizar() {
       contar('datos');
       await bajarArchivos(arbol);
     } while (otra);
-    estado.error = null;
+    estado.error = falla;
     estado.ultima = Date.now();
     localStorage.setItem('illumi.ultima', estado.ultima);
   } catch (e) {
     estado.error = e;
   }
   estado.andando = false;
+  reintentar();
   contar('estado');
 }
 

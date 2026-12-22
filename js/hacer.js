@@ -17,7 +17,7 @@ async function deHoy() {
   if (!t) return h('section', { className: 'tarea-hoy' }, h('p', { className: 'frase' }, [0, 6].includes(new Date().getDay()) ? 'Hoy es libre.' : 'La tarea de hoy llega con el feed.'));
   if (t.hecha) return h('section', { className: 'tarea-hoy' }, dato('Hoy'), h('p', { className: 'frase' }, 'Ya hiciste la de hoy.'), h('button', { type: 'button', className: 'lineal', onclick: () => verDaruma(t.hecha.id) }, t.hecha.titulo));
   return h('section', { className: 'tarea-hoy' }, dato(t.tipo === 'cuentamelo' ? 'Hoy, cuéntamelo' : 'Hoy, si quieres'), h('h2', {}, t.titulo), pasos(t.pasos), dato('De ', h('a', { href: '#ver/' + t.ref.id }, t.ref.titulo)),
-    h('div', { className: 'fila' }, h('button', { type: 'button', className: 'boton rojo', onclick: () => hacerTarea(t) }, t.tipo === 'cuentamelo' ? 'Contarlo' : 'Ya lo hice'), h('button', { type: 'button', className: 'lineal', onclick: () => { t.otra(); dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Otra')));
+    h('div', { className: 'fila' }, h('button', { type: 'button', className: 'boton rojo', onclick: () => hacerTarea(t) }, t.tipo === 'cuentamelo' ? 'Contarlo' : 'Ya lo hice'), h('button', { type: 'button', className: 'lineal', onclick: async () => { await t.otra(); dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Otra')));
 }
 
 export async function verHacer() {

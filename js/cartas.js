@@ -13,6 +13,12 @@ const guardar = (texto, p, img) => async () => {
   avisar('Guardado en tu cuaderno.', { texto: 'Deshacer', hacer: () => anotar('notas', { ...nota, borrada: true }) });
 };
 
+/** Lo que escogió en cada pregunta queda como señal: dice cómo piensa, no si acertó. */
+async function responder(p, titulo, escogida) {
+  const antes = await uno('senales', p.id);
+  await anotar('senales', { ...antes, id: p.id, titulo: p.titulo, cuando: new Date().toISOString(), respondio: { ...antes?.respondio, [titulo]: escogida } });
+}
+
 function pregunta(c, p) {
   const respuesta = subrayable('p', { className: 'respuesta', role: 'status' }, '', p, 'ver/' + p.id);
   const botones = c.opciones.map((o, i) => h('button', { type: 'button', onclick: () => {
@@ -22,6 +28,7 @@ function pregunta(c, p) {
     });
     botones[i].classList.add('escogida');
     cambiarTexto(respuesta, c.respuesta);
+    responder(p, c.titulo, o);
   } }, o));
   return [h('h2', {}, c.titulo), h('div', {}, h('div', { className: 'opciones' }, botones), respuesta)];
 }
