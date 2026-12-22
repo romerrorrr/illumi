@@ -100,14 +100,31 @@ export function aMesa(piezas, archivos = []) {
   });
 }
 
-/** Todos los proyectos, para entrar, crear, soltar o traer de vuelta. */
+/** Cambia el nombre y lo que quieres lograr. Devuelve si se guardó. */
+export async function editarProyecto(id, alSoltar) {
+  const m = await leerMesa(id);
+  return new Promise(si => {
+    let listo = false;
+    const p = panel('Editar proyecto', { alCerrar: () => si(listo) });
+    const nombre = h('input', { id: 'pro-nombre', type: 'text', value: m.nombre, autocomplete: 'off' }), quiero = h('textarea', { id: 'pro-quiero', value: m.quiero || '', placeholder: 'Con una frase basta' });
+    p.llenar(h('form', { className: 'hecho', onsubmit: async e => {
+      e.preventDefault(); if (!nombre.value.trim()) return nombre.focus();
+      await cambiarProyecto(id, { nombre: nombre.value.trim(), quiero: quiero.value.trim() || undefined });
+      listo = true; p.cerrar(); avisar('Guardado.');
+    } }, h('label', { htmlFor: 'pro-nombre' }, 'Nombre'), nombre, h('label', { htmlFor: 'pro-quiero' }, 'Qué quieres lograr'), quiero,
+      h('div', { className: 'fila' }, h('button', { type: 'submit', className: 'boton rojo' }, 'Guardar'), !m.terminado && h('button', { type: 'button', className: 'lineal', onclick: () => { p.cerrar(); alSoltar(m); } }, 'Soltarlo'))));
+  });
+}
+
+/** Todos los proyectos, para entrar, crear, editar o traer de vuelta. */
 export async function escogerMesa(alSoltar) {
   const lista = await todas(), vivas = lista.filter(m => !m.guardada && !m.terminado), hechas = lista.filter(m => m.terminado && !m.guardada), sueltas = lista.filter(m => m.guardada);
   const p = panel('Tus proyectos'), entrar = m => { p.cerrar(); location.hash = '#mesa/' + m.id; };
   const fila = (m, boton) => h('li', {}, h('button', { type: 'button', className: 'entrar', onclick: () => entrar(m) }, h('strong', {}, m.nombre), h('span', { className: 'dato' }, comoVa(m) + (m.quiero ? `. ${m.quiero}` : ''))), boton);
+  const editar = m => h('button', { type: 'button', className: 'lineal', 'aria-label': 'Editar ' + m.nombre, onclick: async () => { p.cerrar(); if (await editarProyecto(m.id, alSoltar)) escogerMesa(alSoltar); } }, 'Editar');
   p.llenar(
-    h('ul', { className: 'lista-mesas' }, vivas.map(m => fila(m, h('button', { type: 'button', className: 'lineal', 'aria-label': 'Soltar ' + m.nombre, onclick: () => { p.cerrar(); alSoltar(m); } }, 'Soltar')))),
-    hechas.length > 0 && dato('En la repisa'), hechas.length > 0 && h('ul', { className: 'lista-mesas' }, hechas.map(m => fila(m))),
+    h('ul', { className: 'lista-mesas' }, vivas.map(m => fila(m, editar(m)))),
+    hechas.length > 0 && dato('En la repisa'), hechas.length > 0 && h('ul', { className: 'lista-mesas' }, hechas.map(m => fila(m, editar(m)))),
     sueltas.length > 0 && dato('Fuera del cuarto'),
     sueltas.length > 0 && h('ul', { className: 'lista-mesas' }, sueltas.map(m => fila(m, h('button', { type: 'button', className: 'lineal', onclick: async () => { p.cerrar(); await cambiarProyecto(m.id, { guardada: false, soltado: undefined }); avisar(`${m.nombre} volvió a tu Taller.`); } }, 'Traer de vuelta')))),
     h('button', { type: 'button', className: 'boton rojo', onclick: () => { p.cerrar(); nuevoProyecto(); } }, 'Nuevo proyecto'));

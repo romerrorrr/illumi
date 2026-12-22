@@ -59,22 +59,24 @@ export async function imagen(img, clase = '', de) {
   return h('figure', { className: clase }, caja, h('figcaption', {}, img.pie));
 }
 
-/** Por qué llegó hoy, y cómo pedir más o menos de eso. */
+/** Por qué llegó hoy, y qué decir cuando no convence o ya se conocía. */
 export async function llegada(r) {
   const caja = h('div', { className: 'llegada' });
-  const pintar = async () => {
-    const s = await uno('senales', r.id) || {};
-    const poner = async cambio => { await anotar('senales', { ...await uno('senales', r.id), id: r.id, titulo: r.titulo, cuando: new Date().toISOString(), ...cambio }); await pintar(); };
-    const boton = (texto, si, cambio, dice) => h('button', { type: 'button', 'aria-pressed': String(si), onclick: async e => {
+  const pintar = async enfocar => {
+    const s = await uno('senales', r.id) || {}, no = s.pedido === 'menos';
+    const poner = async cambio => anotar('senales', { ...await uno('senales', r.id), id: r.id, titulo: r.titulo, cuando: new Date().toISOString(), ...cambio });
+    const boton = (texto, si, cambio, dice, luego) => h('button', { type: 'button', 'aria-pressed': String(si), onclick: async e => {
       const n = [...e.currentTarget.parentNode.children].indexOf(e.currentTarget);
-      await poner(cambio);
-      caja.querySelectorAll('.pedir button')[n].focus({ preventScroll: true });
-      if (!si) avisar(dice);
+      await poner(cambio); await pintar(!si && luego);
+      if (!(!si && luego)) caja.querySelectorAll('.pedir button')[n].focus({ preventScroll: true });
+      if (!si && dice) avisar(dice);
     } }, texto);
     caja.replaceChildren(...[r.llega && dato('Llegó porque ' + r.llega), h('div', { className: 'pedir' },
-      boton('Más así', s.pedido === 'mas', { pedido: s.pedido === 'mas' ? null : 'mas' }, 'Listo. Busco más por ahí.'),
-      boton('Menos así', s.pedido === 'menos', { pedido: s.pedido === 'menos' ? null : 'menos' }, 'Listo. Verás menos de esto.'),
-      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco cosas menos conocidas.'))].filter(Boolean));
+      // Al quitarlo se conserva lo escrito, por si fue sin querer.
+      boton('No me convence', no, { pedido: no ? null : 'menos' }, '', true),
+      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco cosas menos conocidas.')),
+      ...(no ? [h('label', { htmlFor: 'no-' + r.id }, '¿Qué no te convence?'), escribible({ id: 'no-' + r.id, valor: s.porque, ayuda: 'El tema, cómo se ve, no sé…', guardar: porque => poner({ porque }) })] : [])].filter(Boolean));
+    if (enfocar) caja.querySelector('textarea').focus();
   };
   await pintar();
   return caja;

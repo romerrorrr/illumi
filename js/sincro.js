@@ -82,6 +82,25 @@ async function bajarDias(arbol) {
   }
 }
 
+const DESDE_LAS = 8;
+/** Si un día entre semana amanece sin feed, se publica el primero de la reserva. Devuelve si usó uno. */
+async function usarReserva(arbol) {
+  const ahora = new Date(), hoy = ahora.toLocaleDateString('sv'), ruta = `feed/${hoy}.json`;
+  if ([0, 6].includes(ahora.getDay()) || ahora.getHours() < DESDE_LAS || arbol.has(ruta)) return;
+  const guardado = [...arbol].filter(([r]) => /^feed\/reserva\/[^/]+\.json$/.test(r)).sort()[0];
+  if (!guardado) return;
+  const { ruta: paso, ...d } = await bajarJson(guardado[1]);
+  // La pieza que toca de la ruta se cuenta al publicarla, no al prepararla.
+  if (paso) {
+    const r = await uno('rutas', paso.id), n = (await todos('dias')).filter(x => x.ruta?.id === paso.id).length + 1;
+    if (r && n <= r.dias) d.ruta = { ...paso, paso: n };
+  }
+  try { arbol.set(ruta, await escribir(ruta, { fecha: hoy, ...d, reserva: true }, `Día ${hoy}: de la reserva`, undefined, false)); }
+  catch (e) { if (e.tipo === 'choque') return; throw e; } // Ya lo publicó alguien más.
+  await borrar(guardado[0], 'Reserva usada');
+  await bajarDias(arbol);
+}
+
 async function bajarArchivos(arbol) {
   const tengo = new Set(await claves('archivos'));
   const dias = (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -108,6 +127,7 @@ export async function sincronizar() {
       const arbol = await listar();
       await bajarDias(arbol);
       for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual']) await bajarTabla(t, arbol);
+      await usarReserva(arbol);
       contar('datos');
       await bajarArchivos(arbol);
     } while (otra);

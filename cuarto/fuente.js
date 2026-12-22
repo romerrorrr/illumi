@@ -274,39 +274,63 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   const MEDIANOS = [[-.61, 1.3, .182, .35], [.73, 1.3, .182, -.4], [1.81, 2.23, 1.815, -.4], [-1.05, .95, 0, .4], [2.58, -.3, 2.093, -1.1], [-1.05, -1.9, 0, .4], [.95, -1.75, 0, -.35], [1.35, 1.75, 0, -.2], [-1.6, 1.2, 0, .5], [2.05, .4, 0, -.8], [-2.2, .1, 0, .9], [2.05, -.75, 0, -.8], [-2.2, -1.05, 0, .9], [1.7, -1.75, 0, -.6], [-1.7, -1.9, 0, .6]].map(s => sitio(...s));
 
   /* ---------- poner, quitar, acomodar ---------- */
+  // Dónde quedó cada uno, en este celular. Si se borra, vuelven a su sitio ideal.
+  const SITIOS = 'illumi.taller.sitios'; let porGuardar = false;
+  function leerSitios() { try { const x = JSON.parse(localStorage.getItem(SITIOS)) || {}; for (const id in x) { const g = x[id]; if (!Array.isArray(g) || g.length !== 8 || !g.every(Number.isFinite) || Math.abs(g[0]) > 3 || g[1] < 0 || g[1] > 3.2 || Math.abs(g[2]) > 3.2) delete x[id]; } return x; } catch { return {}; } }
+  function guardarSitios() {
+    porGuardar = false; const x = {}, r = n => Math.round(n * 1e4) / 1e4;
+    for (const d of lista) if (!d.seVa) { const p = d.b.position, q = d.b.quaternion; x[d.id] = [r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), (d.terminado ? 1 : 0) + (d.b.sleepState === Body.SLEEPING ? 0 : 2)]; }
+    try { localStorage.setItem(SITIOS, JSON.stringify(x)); } catch { /* Sin espacio: solo se pierde el lugar. */ }
+  }
+  /** ¿Cabe uno de esa altura en ese sitio sin tocar a nadie? */
+  function libre(s, h) { for (const d of todos.values()) { const p = d.b.position; if (Math.hypot(p.x - s.p.x, p.y - CM * d.h - s.p.y, p.z - s.p.z) < (h + d.h) * .43) return false; } return true; }
+  /** Los que están apoyados encima de uno, y los que están encima de esos. */
+  function encimaDe(d, van = new Set([d])) { for (const o of lista) if (!van.has(o) && o.b.position.y - d.b.position.y > d.h * .35 && o.b.position.distanceTo(d.b.position) < (o.h + d.h) * .56) { van.add(o); encimaDe(o, van); } return van; }
+  // Mientras se mueve uno, los demás están firmes: ni se empujan ni se corren. Vuelven a ser livianos cuando ese se queda quieto, o si se lanza.
+  let firmes = [], suelto = null;
+  function afirmar(d) { aflojar(); const van = encimaDe(d); for (const o of lista) if (!van.has(o) && o.b.sleepState === Body.SLEEPING) { o.b.type = Body.KINEMATIC; firmes.push(o); } else if (o !== d && van.has(o)) o.b.wakeUp(); }
+  function aflojar() { for (const o of firmes) { o.b.type = Body.DYNAMIC; o.b.velocity.setZero(); o.b.angularVelocity.setZero(); } firmes = []; suelto = null; }
   const nombres = new Map(), cercanos = new Map();
   /** Los sitios alrededor de un proyecto, del más cercano al más lejano. */
   function cercaDe(i) { if (i == null) return []; if (!cercanos.has(i)) { const p = MESAS[i].p; cercanos.set(i, LIBRES.filter(l => l.p.distanceTo(p) < .95).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p))); } return cercanos.get(i); }
   /** `quienes`: { grandes: [{ id, nombre, trazos, kanji, terminado }], hechos: [{ id, tam, kanji, proyecto }], viejo: trazos }. Los nuevos caen en su sitio. */
   function poner({ grandes, hechos, viejo }, nuevo) {
-    const quiero = new Map(), usados = new Set(), toma = (l, chico) => { for (const s of l) if (!usados.has(s)) { usados.add(s); return s; } return null; };
+    const guardados = leerSitios(), quiero = new Map(), usados = new Set(), toma = (l, chico) => { for (const s of l) if (!usados.has(s)) { usados.add(s); return s; } return null; };
     let ia = 0, it = 0; const lugar = new Map();
-    for (const g of grandes) { const i = g.terminado ? it++ : ia++, s = (g.terminado ? REPISA : MESAS)[i]; if (!s) continue; if (!g.terminado) lugar.set(g.id, i); quiero.set(g.id, { ...g, tam: 'g', h: g.terminado ? .42 : ALTO.g, s }); }
+    for (const g of grandes) { const i = g.terminado ? it++ : ia++, s = (g.terminado ? REPISA : MESAS)[i]; if (!s) continue; if (!g.terminado) lugar.set(g.id, i); quiero.set(g.id, { ...g, tam: 'g', h: g.terminado ? .42 : ALTO.g, s, otros: g.terminado ? REPISA : MESAS }); }
     let apilados = 0;
     for (const x of hechos) {
       const h = ALTO[x.tam] * (.96 + (x.id.charCodeAt(x.id.length - 1) % 9) / 100), suyos = cercaDe(lugar.get(x.proyecto));
       let s = x.tam === 'p' ? toma(suyos) || toma(LIBRES) : toma(MEDIANOS);
       if (!s) { const b = LIBRES[LIBRES.length - 1 - apilados % 100]; s = { p: b.p.clone().setY(.13 * (1 + Math.floor(apilados / 100))), r: b.r }; apilados++; }
-      quiero.set(x.id, { ...x, h, s });
+      quiero.set(x.id, { ...x, h, s, otros: x.tam === 'p' ? [...suyos, ...LIBRES] : MEDIANOS });
     }
     for (const [id, d] of todos) if (!quiero.has(id) && !d.seVa) sacar(d);
+    // Los que ya están no se mueven: su sitio ideal solo se usa con "Acomodar". Primero vuelven los que tienen lugar guardado; los demás buscan uno libre.
+    const nuevos = [];
     for (const [id, q] of quiero) {
       let d = todos.get(id);
-      if (d && d.tam !== q.tam) { sacar(d); d = null; }
-      const nace = !d;
-      if (!d) { d = { id, tam: q.tam, h: q.h, b: cuerpo(q.tam, q.h), crece: 1 }; mundo.addBody(d.b); todos.set(id, d); if (q.tam === 'g') d.ojos = ojosNuevos(); }
-      d.kanji = q.kanji || 0; d.nombre = q.nombre; d.titulo = q.titulo; d.terminado = q.terminado;
-      if (nace || !d.casa.equals(q.s.p)) {
-        const salta = !nace && !quieto; d.casa = q.s.p; d.vuelta = q.s.r; aCasa(d);
-        if ((id === nuevo || salta) && !quieto) { d.b.position.y += .55; d.crece = nace ? .02 : 1; d.b.wakeUp(); d.b.angularVelocity.set(Math.random() * 5 - 2.5, 0, Math.random() * 5 - 2.5); }
-      }
+      const cambia = d && (d.tam !== q.tam || !!d.terminado !== !!q.terminado); if (cambia) { sacar(d); d = null; }
+      if (!d) { d = { id, tam: q.tam, h: q.h, b: cuerpo(q.tam, q.h), crece: 1 }; if (q.tam === 'g') d.ojos = ojosNuevos(); nuevos.push({ d, q, cambia }); }
+      d.kanji = q.kanji || 0; d.nombre = q.nombre; d.titulo = q.titulo; d.terminado = q.terminado; d.ideal = q.s;
       if (d.ojos && trazo?.d !== d) pintarOjos(d.ojos, q.trazos || []);
+    }
+    const entra = d => { mundo.addBody(d.b); todos.set(d.id, d); };
+    for (const n of nuevos) {
+      const g = !n.cambia && guardados[n.d.id]; if (!g || !!(g[7] & 1) !== !!n.d.terminado) continue;
+      n.listo = true; n.d.casa = n.q.s.p; n.d.vuelta = n.q.s.r; entra(n.d); aCasa(n.d); n.d.b.position.set(g[0], g[1], g[2]); n.d.b.quaternion.set(g[3], g[4], g[5], g[6]); n.d.b.quaternion.normalize(); if (g[7] & 2) n.d.b.wakeUp();
+    }
+    for (const { d, q, cambia, listo } of nuevos) {
+      if (listo) continue;
+      const s = libre(q.s, d.h) ? q.s : q.otros.find(x => libre(x, d.h)) || q.s;
+      d.casa = s.p; d.vuelta = s.r; entra(d); aCasa(d);
+      if ((d.id === nuevo || cambia) && !quieto) { d.b.position.y += .55; d.crece = cambia ? 1 : .02; d.b.wakeUp(); d.b.angularVelocity.set(Math.random() * 5 - 2.5, 0, Math.random() * 5 - 2.5); }
     }
     if (trazo?.d !== elViejo) pintarOjos(elViejo.ojos, viejo || []);
     lista = [...todos.values()];
     for (const [id, b] of nombres) if (!todos.has(id) || todos.get(id).terminado) { b.remove(); nombres.delete(id); }
     for (const d of lista) if (d.tam === 'g' && !d.terminado) { let b = nombres.get(d.id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span')); b.onclick = () => acercar(todos.get(d.id)); letreros.append(b); nombres.set(d.id, b); } b.firstChild.textContent = d.nombre; }
-    repartir(); acomodarTodos(true); despertar();
+    repartir(); acomodarTodos(true); revuelto(); if (nuevos.length) porGuardar = true; despertar();
     if (todos.has(nuevo) && !viaje) presentar(todos.get(nuevo));
   }
   /** Al nacer uno, la vista se gira hacia él y por un momento dice qué es. */
@@ -318,7 +342,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     recien?.b.remove(); const b = document.createElement('span'); b.className = 'recien'; b.textContent = d.titulo; letreros.append(b); recien = { d, b };
     setTimeout(() => { if (recien?.b === b) recien = null; b.remove(); }, 5000);
   }
-  function sacar(d) { mundo.removeBody(d.b); todos.delete(d.id); lista = lista.filter(x => x !== d); if (d.ojos) for (const o of d.ojos.ojos) { escena.remove(o.disco); o.t.dispose(); } }
+  function sacar(d) { for (const o of encimaDe(d)) if (o !== d) o.b.wakeUp(); if (firmes.length) aflojar(); mundo.removeBody(d.b); todos.delete(d.id); lista = lista.filter(x => x !== d); if (d.ojos) for (const o of d.ojos.ojos) { escena.remove(o.disco); o.t.dispose(); } }
   /** Reparte a cada uno en el grupo de su tamaño y su kanji. */
   function repartir() {
     for (const g of grupos.values()) g.lista = [];
@@ -486,8 +510,9 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
         else if (d.crece < 1) d.crece = Math.min(1, d.crece + dt * 3.4);
         if (d.b.position.y < -1 || Math.abs(d.b.position.x) > 3.2) aCasa(d);
       }
-      acomodarTodos(false); sigue = true;
-    }
+      if (suelto && (suelto.b.sleepState === Body.SLEEPING || !todos.has(suelto.id) || ahora - suelto.cuando > 5000)) aflojar();
+      acomodarTodos(false); sigue = true; porGuardar = true;
+    } else if (porGuardar) { guardarSitios(); revuelto(); }
     acomodar(); rotular(); rotularNuevo(); pintor.render(escena, camara);
     if (f && f.t === 1) f.fin?.();
     if (sigue) despertar(); else antes = 0;
@@ -546,11 +571,17 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     objetivo.x = acotar(objetivo.x, -DERECHA + h * .5, DERECHA - h * .5); objetivo.y = acotar(objetivo.y, h * .3, 3); objetivo.z = acotar(objetivo.z, -FONDO + h * .5, 2.6);
   }
   function empujar() {
-    const b = preso.b; v.set(objetivo.x - b.position.x, objetivo.y - b.position.y, objetivo.z - b.position.z).multiplyScalar(12).clampLength(0, 3.4);
+    const b = preso.b, dx = objetivo.x - b.position.x, dz = objetivo.z - b.position.z, l = Math.hypot(dx, dz), a = Math.min(l, .16) / (l || 1); let alto = objetivo.y, choca = false;
+    // Si hay otros en el camino, pasa por arriba.
+    for (const o of firmes) {
+      const p = o.b.position, junta = (o.h + preso.h) * .45, cima = p.y + (1 - CM) * o.h + preso.h * .3; if (p.y > b.position.y + o.h || cima < objetivo.y) continue;
+      if (Math.min(Math.hypot(p.x - b.position.x, p.z - b.position.z), Math.hypot(p.x - b.position.x - dx * a, p.z - b.position.z - dz * a)) < junta) { alto = Math.max(alto, cima); if (b.position.y < cima - .04) choca = true; }
+    }
+    v.set(choca ? dx * .12 : dx, alto - b.position.y, choca ? dz * .12 : dz).multiplyScalar(12).clampLength(0, 3.4);
     b.angularVelocity.x += (v.z - b.velocity.z) * .1; b.angularVelocity.z -= (v.x - b.velocity.x) * .1; b.angularVelocity.scale(.985, b.angularVelocity);
     b.quaternion.vmult(arriba, uu); b.angularVelocity.x -= uu.z * .4; b.angularVelocity.z += uu.x * .4; b.velocity.set(v.x, v.y, v.z); b.wakeUp();
   }
-  const revuelto = () => { const x = lista.some(d => Math.hypot(d.b.position.x - d.casa.x, d.b.position.z - d.casa.z) > .06); if (x !== desorden) { desorden = x; alDesordenar(x); } };
+  function revuelto() { const x = lista.some(d => Math.hypot(d.b.position.x - d.ideal.p.x, d.b.position.z - d.ideal.p.z) > .06); if (x !== desorden) { desorden = x; alDesordenar(x); } }
   lienzo.onpointerdown = e => {
     if (toque) return;
     lienzo.setPointerCapture(e.pointerId);
@@ -568,18 +599,19 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
     if (!toque.movido && Math.hypot(dx, dy) < 8) return;
     toque.movido = true;
-    if (toque.d && !toque.d.fijo) { preso = toque.d; apuntar(e); seguir(); preso.b.wakeUp(); }
+    if (toque.d && !toque.d.fijo) { if (preso !== toque.d) { preso = toque.d; afirmar(preso); } apuntar(e); seguir(); preso.b.wakeUp(); }
     else { const ancho = Math.min(W, 520); giro.tx = acotar(toque.gx - dx / ancho * 1.5, -1, 1); giro.ty = acotar(toque.gy + dy / ancho * 1.6, -1, 1); }
     despertar();
   };
   lienzo.onpointerup = lienzo.onpointercancel = e => {
     if (!toque) return; const t = toque; toque = null;
     if (trazo) { const x = trazo; trazo = null; if (x.puntos.length === 1) { if (e.type !== 'pointerup') return; x.d.ojos.trazos.push({ ojo: x.ojo, puntos: x.puntos }); gota(x.d.ojos, x.ojo); } alPintar(x.d.id, structuredClone(x.d.ojos.trazos)); return; }
-    if (preso) { preso = null; setTimeout(revuelto, 60); setTimeout(revuelto, 2500); return despertar(); }
+    if (preso) { const b = preso.b; if (Math.hypot(b.velocity.x, b.velocity.z) > 1.3) aflojar(); else { suelto = preso; suelto.cuando = performance.now(); } preso = null; setTimeout(revuelto, 60); setTimeout(() => { revuelto(); guardarSitios(); }, 2500); return despertar(); }
     if (t.movido || e.type !== 'pointerup') return;
-    if (t.d) { if (t.d.tam === 'g') return acercar(t.d); const b = t.d.b; b.wakeUp(); b.angularVelocity.x += R.direction.z * 6; b.angularVelocity.z -= R.direction.x * 6 + Math.random() * 2 - 1; despertar(); return alTocar({ id: t.d.id }); }
+    if (t.d) { if (t.d.tam === 'g') return acercar(t.d); if (firmes.length) aflojar(); const b = t.d.b; b.wakeUp(); b.angularVelocity.x += R.direction.z * 6; b.angularVelocity.z -= R.direction.x * 6 + Math.random() * 2 - 1; despertar(); return alTocar({ id: t.d.id }); }
     apuntar(e); const a = afiche(); alTocar(a && { afiche: a });
   };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && porGuardar) guardarSitios(); });
   new ResizeObserver(() => { if (visible && caja.clientWidth) medir(); }).observe(caja);
   medir();
   // Un paneo corto al entrar: enseña el cuarto y mide la fluidez.
@@ -587,14 +619,14 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
 
   return {
     lienzo, poner, afiches, regresar, acercar: id => acercar(id === 'daruma' ? elViejo : todos.get(id)),
-    ordenar() { for (const d of lista) aCasa(d); acomodarTodos(true); desorden = false; alDesordenar(false); despertar(); },
+    ordenar() { aflojar(); for (const d of lista) { d.casa = d.ideal.p; d.vuelta = d.ideal.r; aCasa(d); } guardarSitios(); acomodarTodos(true); desorden = false; alDesordenar(false); despertar(); },
     borrarUltimo() { if (!cerca) return; const o = cerca.ojos, u = o.trazos.pop(); if (u) { entintar(o, u.ojo); alPintar(cerca.id, structuredClone(o.trazos)); } },
     /** Se va del cuarto: hace una reverencia y se encoge. */
     despedir(id) { const d = todos.get(id); return new Promise(si => { if (!d || quieto) return si(); d.b.wakeUp(); d.b.angularVelocity.set(4.5, 0, 0); setTimeout(() => { d.seVa = { t: 0, fin: si }; d.b.wakeUp(); despertar(); }, 900); despertar(); }); },
     /** Un brinco de alegría. */
     brincar(id) { const d = todos.get(id); if (!d || quieto) return; d.b.wakeUp(); d.b.velocity.y = 1.6; d.b.angularVelocity.set(0, 0, 1.5); despertar(); },
     /** Al volver de un proyecto la cámara sube; al salir del Taller deja de dibujar. */
-    mostrar(si) { visible = si; antes = 0; if (si) { medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
+    mostrar(si) { if (!si && porGuardar) guardarSitios(); visible = si; antes = 0; if (si) { medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
     pruebas: { rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
   };
 }

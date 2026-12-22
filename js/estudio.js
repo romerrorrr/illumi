@@ -1,6 +1,6 @@
 // El Taller: el cuarto en 3D con los darumas. Si el celular no puede mostrarlo, queda lo mismo en una lista.
 import { h, dato, avisar, fechaNota } from './util.js';
-import { mesas, escogerMesa, nuevoProyecto, ojosDaruma, pintarDaruma, leerMesa, cambiarProyecto, soltarProyecto, ojosDe, enCurso, comoVa, MAX_EN_CURSO } from './mesas.js';
+import { mesas, escogerMesa, nuevoProyecto, ojosDaruma, pintarDaruma, leerMesa, cambiarProyecto, soltarProyecto, editarProyecto, ojosDe, enCurso, comoVa, MAX_EN_CURSO } from './mesas.js';
 import { hechos, marcarHecho, verDaruma, recien } from './darumas.js';
 import { misAfiches, panelAfiche } from './muro.js';
 import { panel, pedirTexto } from './panel.js';
@@ -30,14 +30,10 @@ async function verFrente(id) {
   const m = await leerMesa(id), n = ojosDe(m);
   if (cerca !== id) return;
   frente.replaceChildren(h('p', {}, h('strong', {}, m.nombre), h('br'), m.terminado ? `Lo terminaste, ${fechaNota(m.terminado).split(',')[0]}.` : n ? m.quiero || 'En curso. Píntale el otro ojo cuando esté terminado.' : 'Una idea sin empezar. Píntale un ojo cuando empieces.'),
-    tira(boton('Volver', () => cuarto.regresar()), ...(m.terminado ? [] : [m.trazos?.length > 0 && boton('Deshacer', () => cuarto.borrarUltimo()), boton('Más', () => masDe(id))]),
+    tira(boton('Volver', () => cuarto.regresar()), !m.terminado && m.trazos?.length > 0 && boton('Deshacer', () => cuarto.borrarUltimo()), boton('Editar', () => editar(id)),
       h('a', { className: 'rojo', href: '#mesa/' + id }, 'Entrar')));
 }
-async function masDe(id) {
-  const m = await leerMesa(id), p = panel(m.nombre), op = (t, d, f) => h('button', { type: 'button', className: 'opcion', onclick: () => { p.cerrar(); f(); } }, t, dato(d));
-  p.llenar(op('Qué quiero lograr', m.quiero || 'Todavía no lo has escrito', () => lograr(id)),
-    op('Soltarlo', 'Sale del cuarto y queda en tu Archivo, con todo lo suyo', () => soltar(m)));
-}
+const editar = async id => { if (await editarProyecto(id, soltar) && cerca === id) verFrente(id); };
 async function lograr(id) {
   const m = await leerMesa(id), t = await pedirTexto({ titulo: '¿Qué quieres lograr?', valor: m.quiero || '', ayuda: 'Con una frase basta' });
   if (t != null) { await cambiarProyecto(id, { quiero: t }); if (cerca === id) verFrente(id); }
