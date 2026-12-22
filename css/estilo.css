@@ -196,7 +196,7 @@ details p{padding-bottom:12px}
 .moviendo .lienzo-pared{background:radial-gradient(circle,rgb(0 0 0/.2) 1px,transparent 1.5px) -12px -12px/24px 24px}
 .en-mano .foto{box-shadow:0 2px 4px rgb(0 0 0/.2),0 26px 34px -10px rgb(0 0 0/.42)}
 .mandos{position:fixed;z-index:1;right:20px;bottom:calc(14px + var(--menu));display:flex;gap:18px;align-items:center}
-.mandos .lineal{background:var(--muro);padding:0 14px;min-height:50px}
+.mandos .lineal{display:inline-flex;align-items:center;background:var(--muro);padding:0 14px;min-height:50px}
 
 /* Cuaderno: un pedazo de muro por día */
 .libro{position:fixed;inset:var(--arriba) 0 var(--menu);max-width:680px;margin:0 auto;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;outline-offset:-3px}

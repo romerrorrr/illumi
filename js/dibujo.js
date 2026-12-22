@@ -21,7 +21,7 @@ function trazar(ctx, { color, ancho, puntos }) {
  * Abre la página para dibujar. Devuelve null si no se dibujó nada.
  * En blanco devuelve un PNG transparente; sobre una imagen, las marcas para `foto()`.
  */
-export function dibujar(fondo) {
+export function dibujar(fondo, listoDice = 'Pegar en la nota') {
   return new Promise(si => {
     const trazos = [];
     let color = fondo ? TINTAS.Rojo : TINTAS.Negro, ancho = fondo ? 6 : 3, actual = null, listo = false, W = 0, H = 0;
@@ -96,7 +96,7 @@ export function dibujar(fondo) {
     };
     caja.replaceChildren(
       h('div', { className: 'fila separada' }, h('button', { type: 'button', className: 'lineal', onclick: () => caja.close() }, 'Descartar'),
-        h('button', { type: 'button', className: 'boton', onclick: () => { listo = true; caja.close(); } }, fondo ? 'Listo' : 'Pegar en la nota')),
+        h('button', { type: 'button', className: 'boton', onclick: () => { listo = true; caja.close(); } }, fondo ? 'Listo' : listoDice)),
       h('div', { className: 'lienzo' }, debajo, lienzo),
       h('div', { className: 'pinceles' }, grupo(fondo ? { Rojo: TINTAS.Rojo, Blanco: TINTAS.Blanco } : { Negro: TINTAS.Negro, Rojo: TINTAS.Rojo }, color, v => { color = v; }), h('i', {}), grupo(fondo ? { Fino: 6, Grueso: 14 } : { Fino: 3, Grueso: 11 }, ancho, v => { ancho = v; }), h('i', {}),
         h('button', { type: 'button', onclick: () => { trazos.pop(); pintar(); } }, 'Deshacer')));

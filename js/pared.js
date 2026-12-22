@@ -14,7 +14,7 @@ let moviendo = false;
 const medir = src => new Promise(si => { const i = new Image(); i.onload = () => si(i.naturalHeight / i.naturalWidth); i.onerror = () => si(null); i.src = src; });
 
 /** Todo lo que cuelga de la pared, con cómo guardar su lugar. */
-async function piezas() {
+export async function piezas() {
   const refs = new Map((await dias()).flatMap(d => [
     [d.principal.id, { r: d.principal, ir: (d.principal.cartas ? '#ver/' : '#leer/') + d.principal.id }],
     ...d.extras.map(e => [e.id, { r: e, ir: '#feed/' + d.fecha }])]));
@@ -115,7 +115,7 @@ export async function verPared() {
     mover.textContent = moviendo ? 'Listo' : 'Acomodar';
   } }, moviendo ? 'Listo' : 'Acomodar');
   pared.addEventListener('scroll', () => { vista = [pared.scrollLeft, pared.scrollTop]; }, { passive: true });
-  return [h('h1', { className: 'oculto' }, 'Tu pared'), pared, h('div', { className: 'mandos' }, ordenar, mover)];
+  return [h('h1', { className: 'oculto' }, 'Tu pared'), pared, h('div', { className: 'mandos' }, h('a', { className: 'lineal', href: '#indice' }, 'Buscar'), ordenar, mover)];
 }
 
 // Al volver o al guardarse un cambio, la pared queda donde la estabas mirando.

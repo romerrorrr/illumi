@@ -2,7 +2,7 @@
 import { todos, uno, claves, poner, quitar } from './almacen.js';
 import { llave, listar, bajar, bajarJson, escribir, borrar } from './diario.js';
 
-const TIPOS = { jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', mov: 'video/quicktime' };
+const TIPOS = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', pdf: 'application/pdf' };
 const tipoDe = ruta => TIPOS[ruta.split('.').pop()] || 'application/octet-stream';
 const RECIENTE = 2 * 60 * 1000;
 
@@ -12,10 +12,10 @@ export const rutasDe = dia => [
 ].filter(Boolean).map(i => 'feed/img/' + i.archivo);
 
 const oyentes = new Set();
-export const alCambiar = f => oyentes.add(f);
+export const alCambiar = f => { oyentes.add(f); return () => oyentes.delete(f); };
 const contar = que => oyentes.forEach(f => f(que));
 
-export const pendientes = async () => [...await todos('notas'), ...await todos('gustos'), ...await todos('hilos'), ...await todos('senales')].filter(x => x.pendiente).length;
+export const pendientes = async () => [...await todos('notas'), ...await todos('gustos'), ...await todos('hilos'), ...await todos('senales'), ...await todos('mesas')].filter(x => x.pendiente).length;
 
 /** Lo que va a GitHub, sin los datos que solo usa el celular. */
 const limpio = ({ id, pendiente, version, sha, subida, borrada, ...resto }) => resto;
@@ -37,7 +37,7 @@ async function subir(tabla) {
       }
       for (const r of cosa.sobran || []) await borrar(r, 'Quitar archivo');
       const { sobran, ...datos } = limpio(cosa);
-      sha = await escribir(ruta, datos, { notas: 'Nota', gustos: 'Me gusta', hilos: 'Hilo escogido', senales: 'Señal' }[tabla], cosa.sha);
+      sha = await escribir(ruta, datos, { notas: 'Nota', gustos: 'Me gusta', hilos: 'Hilo escogido', senales: 'Señal', mesas: 'Mesa' }[tabla], cosa.sha);
     }
     // Si rom la cambió mientras subía, queda pendiente para la próxima vuelta.
     const ahora = await uno(tabla, cosa.id);
@@ -84,8 +84,9 @@ async function bajarArchivos(arbol) {
   const tengo = new Set(await claves('archivos'));
   const dias = (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const notas = (await todos('notas')).filter(n => !n.borrada);
+  const mesas = await todos('mesas');
   const ojo = (await todos('ojo')).flatMap(o => o.imagenes.map(i => 'ojo/img/' + i.archivo));
-  for (const ruta of [...dias.flatMap(rutasDe), ...notas.flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
+  for (const ruta of [...dias.flatMap(rutasDe), ...[...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;
     await poner('archivos', { ruta, tipo: tipoDe(ruta), datos: await bajar(arbol.get(ruta)), subido: true });
     contar('datos');
@@ -105,6 +106,7 @@ export async function sincronizar() {
       await subir('notas');
       await subir('hilos');
       await subir('senales');
+      await subir('mesas');
       const arbol = await listar();
       await bajarDias(arbol);
       await bajarTabla('gustos', arbol);
@@ -112,6 +114,7 @@ export async function sincronizar() {
       await bajarTabla('hilos', arbol);
       await bajarTabla('retos', arbol);
       await bajarTabla('senales', arbol);
+      await bajarTabla('mesas', arbol);
       await bajarTabla('rutas', arbol);
       await bajarTabla('ojo', arbol);
       contar('datos');

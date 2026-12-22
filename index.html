@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="iconos/logo-180.png">
 <link rel="icon" href="iconos/logo-64.png">
 <link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/taller.css">
 </head>
 <body>
 <header class="barra">
@@ -22,11 +23,12 @@
 </header>
 <main id="vista" tabindex="-1"></main>
 <nav class="menu" aria-label="Secciones">
-  <a href="#feed" data-seccion="feed">Feed</a>
-  <a href="#pared" data-seccion="pared">Pared</a>
+  <a href="#feed" data-seccion="feed">Inspiración</a>
+  <a href="#taller" data-seccion="taller">Taller</a>
+  <a href="#pared" data-seccion="pared">Archivo</a>
   <button type="button" id="nueva">Anotar</button>
-  <a href="#cuaderno" data-seccion="cuaderno">Cuaderno</a>
 </nav>
+<dialog id="panel"></dialog>
 <dialog id="hoja" aria-label="Anotar"></dialog>
 <dialog id="dibujo" aria-label="Dibujar"></dialog>
 <dialog id="visor" aria-label="Imagen completa"></dialog>

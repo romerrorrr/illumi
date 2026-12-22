@@ -7,13 +7,13 @@ import { foto } from './marcas.js';
 
 export const ETAPAS = ['semilla', 'prueba', 'obra'];
 
-const MAX_VIDEO = 25 * 1024 * 1024;
+export const MAX_VIDEO = 25 * 1024 * 1024;
 const BORRADOR = 'illumi.borrador';
 const hoja = document.querySelector('#hoja');
 const nuevoId = iso => iso.replace(/\D/g, '').slice(0, 17);
 
 /** Las fotos se achican en el celular para que suban rápido. */
-async function achicar(archivo) {
+export async function achicar(archivo) {
   const url = URL.createObjectURL(archivo);
   try {
     const img = new Image();
