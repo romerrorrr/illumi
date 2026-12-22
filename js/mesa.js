@@ -6,9 +6,10 @@ import { achicar, MAX_VIDEO } from './hoja.js';
 import { dibujar } from './dibujo.js';
 import { foto } from './marcas.js';
 import { ver } from './feed.js';
-import { piezas as deLaPared } from './pared.js';
+import { piezas as deLaPared } from './archivo.js';
 import { panel, pedirTexto } from './panel.js';
 import { leerMesa, guardarMesa, cerrarMesa, ultima, faltaBajar, mesas, llevar } from './mesas.js';
+import { paraMesa, notaDe, cambiar as cambiarSubrayado } from './subrayar.js';
 import { ordenar, limites, dentroDe } from './ordenar.js';
 
 const PAPELES = { blanco: 'Blanco', negro: 'Negro', rojo: 'Rojo', sin: 'Sin papel' };
@@ -63,6 +64,7 @@ export async function verMesa(id) {
   const mesa = await leerMesa(id);
   if (!mesa) return [h('h1', {}, 'Esa mesa ya no está'), h('p', {}, h('a', { href: '#taller' }, 'Volver al estudio'))];
   if (faltaBajar()) return [h('h1', {}, mesa.nombre), h('p', { className: 'vacio' }, 'Estoy bajando tus mesas. En un momento se abre.')];
+  soltarMesa(); // Al pasar de una mesa a otra se cierra la anterior.
   ultima.poner(id);
   A = armar(mesa);
   return A.nodos;
@@ -624,6 +626,7 @@ function armar(guardada) {
       varias && b('Listo', soltarSel),
       una && !z(una) && una.tipo !== 'nota' && b({ foto: 'Ver', dibujo: 'Ver', video: 'Ver', sonido: 'Oír' }[una.tipo] || 'Abrir', () => abrirPieza(una)),
       una && b(z(una) || ['sonido', 'enlace', 'archivo'].includes(una.tipo) ? 'Nombre' : 'Escribir', () => escribir(una)),
+      una && una.ref?.ir && b('Ir a la lectura', () => { location.hash = una.ref.ir; }),
       son(conPapel) && b('Papel', () => papel(elegidas())),
       son(p => p.tipo === 'nota') && [b('A−', () => letra(elegidas(), 1 / 1.25), { 'aria-label': 'Letra más chica' }), b('A+', () => letra(elegidas(), 1.25), { 'aria-label': 'Letra más grande' })],
       una && una.tipo === 'foto' && b('Marcar', async () => { const m = await dibujar(await urlDe(una.ruta)), q = pieza(una.id); if (m && q) cambiar(() => { q.marcas = m; }); }),
@@ -645,6 +648,14 @@ function armar(guardada) {
   const tam = new ResizeObserver(() => { if (!campo.clientWidth) return; if (!vista) { pintar(); requestAnimationFrame(() => { if (vivo) { verTodo(true); mundo.classList.remove('desliza'); } }); } else mover(); });
   tam.observe(campo);
   pintar();
+  // Al abrir, un solo subrayado que puede servir aquí. Se pone o se deja pasar.
+  paraMesa(M).then(s => {
+    if (!s || !vivo) return;
+    const pasar = async () => { oferta.remove(); await cambiarSubrayado(s.id, { pasadas: [...(s.pasadas || []), M.id] }); };
+    const oferta = h('aside', { className: 'oferta' }, dato(`Lo subrayaste en ${s.ref.titulo}. ¿Sirve aquí?`), h('p', {}, s.texto.length > 150 ? s.texto.slice(0, 150) + '…' : s.texto),
+      h('div', { className: 'fila' }, h('button', { type: 'button', className: 'lineal', onclick: () => { pasar(); ponerPiezas([notaDe(s)]); } }, 'Ponerlo'), h('button', { type: 'button', className: 'lineal', onclick: pasar }, 'Ahora no')));
+    nodo.append(oferta);
+  });
   return { M, nodos: [h('h1', { className: 'oculto' }, 'Mesa ' + M.nombre), nodo], cerrar() {
     vivo = false;
     sonando?.m.pause();

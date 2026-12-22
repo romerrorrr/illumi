@@ -52,12 +52,42 @@ export async function llevar(id, piezas, archivos) {
   return m.nombre;
 }
 
+const nueva = async nombre => {
+  const creada = new Date().toISOString(), m = { id: 'm' + creada.replace(/\D/g, '').slice(0, 17), nombre, creada, piezas: [], archivos: [] };
+  await guardarMesa(m);
+  return m;
+};
+/** Crea una mesa ya llena y entra en ella. */
+export async function mesaCon(nombre, piezas) {
+  const m = await nueva(nombre);
+  // En dos columnas, cada cosa debajo de la más corta.
+  const fondo = [0, 0];
+  const puestas = vestir(piezas).map(p => { const i = fondo[1] < fondo[0] ? 1 : 0, alto = p.alto || 60 + Math.ceil(p.texto.length / 26) * 25, y = fondo[i]; fondo[i] += alto + 32; return { w: 260, ...p, alto, x: i * 296, y }; });
+  await llevar(m.id, puestas, []);
+  location.hash = '#mesa/' + m.id;
+}
+const vestir = piezas => piezas.map((p, i) => ({ x: 0, y: 0, ...p, id: Date.now().toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), cuando: p.cuando || new Date().toISOString() }));
+
+/** Pregunta a qué mesa va algo y lo lleva. Devuelve false si se cierra sin escoger. */
+export function aMesa(piezas, archivos = []) {
+  if (faltaBajar()) { avisar('Estoy bajando tus mesas. Prueba en un momento.'); return Promise.resolve(false); }
+  return new Promise(async si => {
+    let hecho = false;
+    const lista = await mesas(), p = panel('¿A qué mesa?', { alCerrar: () => { if (!hecho) si(false); } });
+    const poner = async m => { await llevar(m.id, vestir(piezas), archivos); avisar(`Está en ${m.nombre}.`, { texto: 'Ir a la mesa', hacer: () => { location.hash = '#mesa/' + m.id; } }); si(true); };
+    p.llenar(h('ul', { className: 'lista-mesas' }, lista.map(m => h('li', {}, h('button', { type: 'button', className: 'entrar', onclick: () => { hecho = true; p.cerrar(); poner(m); } }, h('strong', {}, m.nombre))))),
+      h('button', { type: 'button', className: 'boton', onclick: async () => {
+        hecho = true; p.cerrar();
+        const nombre = await pedirTexto({ titulo: 'Nueva mesa', ayuda: 'El nombre del proyecto', corto: true, boton: 'Crear' });
+        if (nombre) poner(await nueva(nombre)); else si(false);
+      } }, 'Nueva mesa'));
+  });
+}
+
 export async function nuevaMesa() {
   const nombre = await pedirTexto({ titulo: 'Nueva mesa', valor: '', ayuda: 'El nombre del proyecto', corto: true, boton: 'Crear' });
   if (!nombre) return;
-  const creada = new Date().toISOString(), id = 'm' + creada.replace(/\D/g, '').slice(0, 17);
-  await guardarMesa({ id, nombre, creada, piezas: [], archivos: [] });
-  location.hash = '#mesa/' + id;
+  location.hash = '#mesa/' + (await nueva(nombre)).id;
 }
 
 /** Todas las mesas, para entrar, crear o archivar la que ya terminó. */

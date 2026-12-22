@@ -1,5 +1,6 @@
 // La entrada al Taller: el estudio en 3D. Si el celular no puede mostrarlo, quedan los mismos caminos en una lista.
 import { h, avisar } from './util.js';
+import { cuantoHacer } from './hacer.js';
 import { mesas, escogerMesa, ultima, ojosDaruma, pintarDaruma } from './mesas.js';
 
 let cuarto = null, cargando = null, sin3D = false, puestas = [];
@@ -38,12 +39,13 @@ function caer(texto) {
 async function poner() {
   const lista = await mesas();
   puestas = lista.slice(0, 2);
-  const u = lista.find(m => m.id === ultima.leer());
+  const n = await cuantoHacer(), u = lista.find(m => m.id === ultima.leer());
   nodo.classList.toggle('plano', sin3D);
   if (sin3D) caja.replaceChildren(h('h1', {}, 'Tus mesas'), ...lista.map(m => h('a', { className: 'boton', href: '#mesa/' + m.id }, m.nombre)));
   else if (cuarto) { cuarto.nombres(puestas.map(m => m.nombre)); cuarto.ojos(await ojosDaruma()); }
   pie.replaceChildren(...[!sin3D && !u && pista,
     h('div', { className: 'fila' }, h('a', { className: 'boton', href: '#cuaderno' }, 'Cuaderno'),
+      h('a', { className: 'boton', href: '#hacer' }, n ? `Por hacer, ${n}` : 'Por hacer'),
       h('button', { type: 'button', className: 'boton', onclick: () => escogerMesa(poner) }, 'Mesas'),
       u && h('a', { className: 'boton', href: '#mesa/' + u.id }, 'Seguir en ' + u.nombre))].filter(Boolean));
 }

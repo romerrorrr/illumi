@@ -4,6 +4,7 @@ import { anotar } from './sincro.js';
 import { h, dato, avisar } from './util.js';
 import { abrirHoja } from './hoja.js';
 import { dias, imagen, gusto, llegada, minutos } from './feed.js';
+import { subrayable, cambiar, cambiarTexto, paraDespues, paraEjercicio } from './subrayar.js';
 
 const guardar = (texto, p, img) => async () => {
   const creada = new Date().toISOString();
@@ -12,15 +13,15 @@ const guardar = (texto, p, img) => async () => {
   avisar('Guardado en tu cuaderno.', { texto: 'Deshacer', hacer: () => anotar('notas', { ...nota, borrada: true }) });
 };
 
-function pregunta(c) {
-  const respuesta = h('p', { className: 'respuesta', role: 'status' });
+function pregunta(c, p) {
+  const respuesta = subrayable('p', { className: 'respuesta', role: 'status' }, '', p, 'ver/' + p.id);
   const botones = c.opciones.map((o, i) => h('button', { type: 'button', onclick: () => {
     botones.forEach((b, j) => {
       b.disabled = true;
       if (j === c.correcta) b.classList.add('esta');
     });
     botones[i].classList.add('escogida');
-    respuesta.textContent = c.respuesta;
+    cambiarTexto(respuesta, c.respuesta);
   } }, o));
   return [h('h2', {}, c.titulo), h('div', {}, h('div', { className: 'opciones' }, botones), respuesta)];
 }
@@ -37,8 +38,8 @@ async function hilos(p) {
 }
 
 const contenido = {
-  imagen: c => [h('h2', {}, c.titulo), h('p', {}, c.texto)],
-  idea: c => [h('h2', { className: 'grande' }, c.titulo), h('p', {}, c.texto)],
+  imagen: (c, p) => [subrayable('h2', {}, c.titulo, p, 'ver/' + p.id), subrayable('p', {}, c.texto, p, 'ver/' + p.id)],
+  idea: (c, p) => [subrayable('h2', { className: 'grande' }, c.titulo, p, 'ver/' + p.id), subrayable('p', {}, c.texto, p, 'ver/' + p.id)],
   pregunta,
 };
 
@@ -50,15 +51,16 @@ export async function verCartas(id) {
 
   const cartas = await Promise.all(p.cartas.map(async (c, i) => h('section', { className: 'carta ' + c.tipo },
     c.imagen && await imagen(c.imagen, '', p),
-    h('div', { className: 'dice' }, contenido[c.tipo](c)),
+    h('div', { className: 'dice' }, contenido[c.tipo](c, p)),
     h('div', { className: 'fila separada' }, paso(i + 1),
       h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p, c.imagen) }, 'Guardar')))));
 
   const prueba = h('section', { className: 'carta prueba' },
     h('div', { className: 'dice' }, h('h2', {}, p.prueba.titulo), h('ol', { className: 'pasos' }, p.prueba.pasos.map(t => h('li', {}, t))),
+      await paraEjercicio(`${p.prueba.titulo} ${p.prueba.pasos.join(' ')}`, p.id),
       h('div', { className: 'fila' },
         h('button', { type: 'button', className: 'boton', onclick: () => abrirHoja({ titulo: '¿Qué salió?', texto: '', ref: { id: p.id, titulo: p.titulo }, extra: { etapa: 'prueba' } }) }, 'Ya lo hice'),
-        h('button', { type: 'button', className: 'lineal', onclick: guardar(`Para probar: ${p.prueba.titulo}\n${p.prueba.pasos.join('\n')}`, p) }, 'Para después'))),
+        h('button', { type: 'button', className: 'lineal', onclick: async () => { const s = await paraDespues(p.prueba.titulo, p.prueba.pasos, p); avisar('Quedó en Por hacer, en tu Taller.', { texto: 'Deshacer', hacer: () => cambiar(s.id, { borrada: true }) }); } }, 'Para después'))),
     paso(total - 1));
 
   const cierre = h('section', { className: 'carta cierre' },

@@ -4,6 +4,7 @@ import { anotar } from './sincro.js';
 import { h, avisar } from './util.js';
 import { dibujar } from './dibujo.js';
 import { foto } from './marcas.js';
+import { soltarTeclado } from './quieta.js';
 
 export const ETAPAS = ['semilla', 'prueba', 'obra'];
 
@@ -78,7 +79,7 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
     pintar();
   } });
 
-  const cerrar = () => hoja.close();
+  const cerrar = () => { soltarTeclado(); hoja.close(); };
   hoja.onclose = async () => {
     // Fotos escogidas que al final no quedaron en la nota.
     for (const r of nuevos) if (!guardada || !archivos.some(a => a.ruta === r)) await quitar('archivos', r);

@@ -27,7 +27,7 @@ async function entrada(n) {
   return h('article', { className: ['entrada-papel', n.recorte && 'recorte', medios.length === 1 && n.texto && n.texto.length <= 90 && 'al-lado'].filter(Boolean).join(' '), id: 'n' + n.id },
     medios,
     n.texto && h('p', { className: 'texto' }, conEnlaces(n.texto)),
-    h('div', { className: 'pie' }, dato([etapaDe(n) !== 'semilla' && h('b', {}, etapaDe(n)[0].toUpperCase() + etapaDe(n).slice(1) + '. '), n.ref && `De ${n.ref.titulo}. `, n.pendiente && 'Por subir.'].filter(Boolean)),
+    h('div', { className: 'pie' }, dato([etapaDe(n) !== 'semilla' && h('b', {}, etapaDe(n)[0].toUpperCase() + etapaDe(n).slice(1) + '. '), n.ref && (n.ref.ir ? ['De ', h('a', { href: n.ref.ir }, n.ref.titulo), '. '] : `De ${n.ref.titulo}. `), n.pendiente && 'Por subir.'].flat().filter(Boolean)),
       h('button', { type: 'button', className: 'lineal', onclick: () => abrirHoja({ nota: n }) }, 'Editar')));
 }
 

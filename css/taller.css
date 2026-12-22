@@ -1,8 +1,14 @@
 /* El Taller: el estudio en 3D para entrar y las mesas, que son lienzos sin bordes. */
 
+/* Estas pantallas no se desplazan nunca: solo se mueve lo de adentro */
+html:has([data-vista=taller],[data-vista=mesa]){overflow:hidden;overscroll-behavior:none}
+[data-vista=taller],[data-vista=mesa]{height:100%;overflow:hidden;overscroll-behavior:none}
+html.asentando,.asentando body{height:calc(100% + 2px)!important;overflow:visible!important}
+.estudio,.estudio:not(.plano) .cuarto,.mesa,.campo{overflow:clip!important}
+
 /* Panel que sube desde abajo */
-#panel{inset:auto 0 0;margin:0 auto;height:auto;max-height:88dvh;padding:14px var(--der) calc(18px + env(safe-area-inset-bottom)) var(--izq);border:0;overflow:auto}
-#panel.alto[open]{height:88dvh;display:flex;flex-direction:column}
+#panel{inset:auto 0 var(--teclado,0px);margin:0 auto;height:auto;max-height:calc(88dvh - var(--teclado,0px));padding:14px var(--der) calc(18px + env(safe-area-inset-bottom)) var(--izq);border:0;overflow:auto}
+#panel.alto[open]{height:calc(88dvh - var(--teclado,0px));display:flex;flex-direction:column}
 #panel::backdrop{background:rgb(0 0 0/.42)}
 #panel h2{font-size:22px;outline:0}
 #panel .cuerpo{padding-top:8px}
@@ -110,6 +116,11 @@ button.entrar{cursor:pointer}
 .zona{background:rgb(0 0 0/.055);outline:1px solid var(--linea)}
 .zona .letra{display:block;padding:14px 18px;font-weight:700;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
 
+/* Un subrayado que puede servir en esta mesa */
+.oferta{position:absolute;left:var(--izq);right:var(--der);bottom:calc(76px + env(safe-area-inset-bottom));max-width:400px;margin:0 auto;padding:14px 18px 6px;background:var(--papel);box-shadow:var(--colgada)}
+.oferta p:not(.dato){font-size:16px;line-height:1.4;margin-top:4px}
+#panel.para-panel .cuerpo{display:grid;gap:10px}
+
 .marco-sel{position:absolute;outline:2px solid var(--rojo);outline-offset:3px;pointer-events:none}
 .marco-sel span{position:absolute;width:48px;height:48px;border:14px solid transparent;border-radius:50%;background:var(--rojo) padding-box;pointer-events:auto;touch-action:none}
 .marco-sel .asa-talla{right:-27px;bottom:-27px;cursor:nwse-resize}
@@ -125,7 +136,7 @@ button.entrar{cursor:pointer}
 @media (max-width:359px){.techo-mesa{gap:6px;padding-inline:14px;font-size:16px}.nombre{padding:0 4px;font-size:16px}.menu a,.menu button{padding:12px 4px;font-size:16px}.barra-mesa button{padding:0 9px}.signo{width:36px}}
 @media (prefers-reduced-motion:reduce){.desliza,.desliza .cosa,.cuarto canvas,.letreros{transition:none}}
 @media (orientation:landscape) and (max-height:540px){
-  [data-vista=taller] .barra{position:fixed;color:var(--tinta);text-shadow:none}
+  [data-vista=taller] .barra{position:fixed;z-index:3;color:var(--tinta);text-shadow:none}
   [data-vista=taller] .estado{color:var(--tinta)}
   [data-vista=taller] .logo img{filter:none}
   .pie-cuarto,.frente{padding-bottom:12px;gap:8px}
@@ -136,6 +147,7 @@ button.entrar{cursor:pointer}
   .barra-mesa button{min-height:50px}
   .barra-mesa,.barra-mesa .tira-mandos{align-items:stretch}
   .techo-mesa{padding-top:2px;padding-bottom:2px}
+  .oferta{bottom:62px;margin:0 0 0 auto}
   [data-vista=mesa] .aviso{bottom:60px}
 }
 @media (min-width:900px){.escoger{columns:5}}

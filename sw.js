@@ -1,8 +1,8 @@
 // Sube VERSION en cada publicación para que el celular baje los archivos nuevos.
-const VERSION = 'illumi-11';
+const VERSION = 'illumi-12';
 // El estudio en 3D pesa unos 4 MB: se guarda la primera vez que se abre y solo se vuelve a bajar si cambia este nombre.
 const ESTUDIO = 'estudio-1';
-const ARCHIVOS = ['./', 'css/estilo.css', 'css/taller.css', 'cuarto/cuarto.js', 'js/app.js', 'js/almacen.js', 'js/cartas.js', 'js/cuaderno.js', 'js/diario.js', 'js/dibujo.js', 'js/estudio.js', 'js/feed.js', 'js/hoja.js', 'js/marcas.js', 'js/mesa.js', 'js/mesas.js', 'js/ojo.js', 'js/ordenar.js', 'js/panel.js', 'js/pared.js', 'js/reto.js', 'js/ruta.js', 'js/sincro.js', 'js/util.js', 'manifest.webmanifest',
+const ARCHIVOS = ['./', 'css/estilo.css', 'css/taller.css', 'cuarto/cuarto.js', 'js/app.js', 'js/almacen.js', 'js/archivo.js', 'js/cartas.js', 'js/cuaderno.js', 'js/diario.js', 'js/dibujo.js', 'js/estudio.js', 'js/feed.js', 'js/hacer.js', 'js/hoja.js', 'js/marcas.js', 'js/mesa.js', 'js/mesas.js', 'js/ojo.js', 'js/ordenar.js', 'js/panel.js', 'js/quieta.js', 'js/reto.js', 'js/ruta.js', 'js/semana.js', 'js/sincro.js', 'js/subrayar.js', 'js/util.js', 'manifest.webmanifest',
   'iconos/simbolo.svg', 'iconos/logo-64.png', 'iconos/logo-180.png', 'iconos/logo-192.png', 'iconos/logo-512.png',
   'fuentes/unbounded-800.woff2', 'fuentes/manrope-400.woff2', 'fuentes/manrope-700.woff2'];
 

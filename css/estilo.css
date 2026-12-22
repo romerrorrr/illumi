@@ -179,24 +179,55 @@ details p{padding-bottom:12px}
 .enlaces ul{margin:6px 0 24px}
 .enlaces li a{display:block;padding:9px 0}
 
-/* Pared: un lienzo libre */
-.pared{position:fixed;inset:var(--arriba) 0 var(--menu);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;outline-offset:-3px}
-.lienzo-pared{position:relative;width:756px;min-height:100%;margin:0 auto}
-.pieza{position:absolute;display:block;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+/* Archivo: todo colgado en columnas, se ordena solo */
+.buscar{margin-top:14px}
+.muro-archivo{display:flex;gap:18px;align-items:flex-start;margin-top:22px}
+.muro-archivo>div{flex:1;min-width:0;display:grid;gap:30px}
+.muro-archivo>div:nth-child(even){padding-top:34px}
+.pieza{display:grid;gap:6px;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .pieza .foto{box-shadow:var(--colgada)}
 .pieza.dibujo .foto{background:var(--papel);padding:12px}
-.pieza strong,.pieza .apunte{display:block;font-size:14px;line-height:1.35}
-.pieza strong{margin-top:9px}
-.pieza .foto+.apunte{margin-top:9px}
+.pieza .dato,.pieza .apunte{font-size:14px;line-height:1.35}
+.pieza .foto+*{margin-top:4px}
 .pieza .apunte{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.asa{display:none;position:absolute;right:-16px;top:-16px;width:44px;height:44px;border:13px solid transparent;border-radius:50%;background:var(--rojo) padding-box;cursor:nesw-resize}
-.moviendo .pieza{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.moviendo .pieza img{pointer-events:none}
-.moviendo .asa{display:block}
-.moviendo .lienzo-pared{background:radial-gradient(circle,rgb(0 0 0/.2) 1px,transparent 1.5px) -12px -12px/24px 24px}
-.en-mano .foto{box-shadow:0 2px 4px rgb(0 0 0/.2),0 26px 34px -10px rgb(0 0 0/.42)}
-.mandos{position:fixed;z-index:1;right:20px;bottom:calc(14px + var(--menu));display:flex;gap:18px;align-items:center}
-.mandos .lineal{display:inline-flex;align-items:center;background:var(--muro);padding:0 14px;min-height:50px}
+.pieza .cita{font-size:17px;line-height:1.45}
+.escrito .cita{white-space:pre-wrap}
+.preguntas{display:grid;gap:36px;margin-top:22px;max-width:640px}
+.sin-responder{display:grid;gap:6px}
+.sin-responder .cita{font-weight:700;font-size:19px;line-height:1.35}
+
+/* Todo lo que se toca responde al dedo */
+button,a,summary,label{touch-action:manipulation}
+button:active:not(:disabled),a:active,summary:active{opacity:.55}
+textarea{resize:none}
+.escribible{width:100%}
+.escribible textarea{display:block;overflow:hidden}
+.escribible .fila{min-height:0;margin-top:8px}
+.escribible .boton{min-height:44px}
+.escribible .fila:not(:has(.boton:not([hidden]),.dato:not(:empty))){display:none}
+
+/* Subrayar */
+mark{background:linear-gradient(transparent 62%,rgb(197 32 43/.34) 62%,rgb(197 32 43/.34) 92%,transparent 92%);color:inherit;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.se-subraya{cursor:pointer}
+#subrayado{position:fixed;z-index:4;inset:auto 0 var(--teclado,0px);max-width:680px;margin:0 auto;display:grid;gap:10px;background:var(--papel);box-shadow:0 -1px 0 var(--linea),0 -14px 28px -14px rgb(0 0 0/.35);padding:14px var(--der) calc(12px + env(safe-area-inset-bottom)) var(--izq)}
+.para{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.para button{min-height:48px;padding:4px 0;border:0;border-top:1px solid var(--linea);background:none;font-weight:700;text-align:left;cursor:pointer}
+.para [aria-pressed=true]{color:var(--rojo)}
+.subrayando #vista{padding-bottom:300px}
+.subrayando .cartas{padding-bottom:300px}
+.subrayando .aviso{bottom:auto!important;top:calc(12px + env(safe-area-inset-top))}
+.te-sirve{display:grid;gap:4px;padding:4px 0 8px}
+.te-sirve p{font-size:16px!important;line-height:1.4}
+.respuesta-tuya{display:grid;gap:10px;padding:22px 20px 24px}
+.respuesta-tuya h2{font-size:22px}
+#vista>.respuesta-tuya{margin-top:36px}
+.por-hacer{display:grid;gap:40px;margin-top:56px}
+.por-hacer>li{display:grid;gap:4px}
+.por-hacer h2{font-size:20px;line-height:1.3}
+[data-vista=hacer] .reto{margin-top:0}
+.dia-libre{display:grid;gap:12px;padding:40px 0 8px}
+.dia-libre label{margin-top:8px;color:var(--tinta);font-weight:700}
+.dia-libre .lineal{display:inline-flex;align-items:center}
 
 /* Cuaderno: un pedazo de muro por día */
 .libro{position:fixed;inset:var(--arriba) 0 var(--menu);max-width:680px;margin:0 auto;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;outline-offset:-3px}
@@ -303,10 +334,12 @@ dialog .nota,dialog label{color:var(--gris)}
 #visor .foto{width:100%;height:100%;min-height:0}
 #visor .foto img{height:100%;object-fit:contain}
 #visor p{padding:14px var(--der) 16px var(--izq);font-size:15px;color:var(--gris);max-height:28dvh;overflow:auto;white-space:pre-wrap}
-#visor .boton{margin:0 0 calc(16px + env(safe-area-inset-bottom)) var(--izq)}
+#visor .fila{gap:14px;margin:0 0 calc(16px + env(safe-area-inset-bottom)) var(--izq)}
 
 .aviso{position:fixed;z-index:3;left:50%;translate:-50%;bottom:calc(12px + var(--menu));width:max-content;max-width:calc(100% - 40px);background:var(--papel);color:var(--tinta);outline:1px solid var(--tinta);padding:10px 16px;font-weight:700}
 .aviso:empty{display:none}
+.aviso{pointer-events:none}
+.aviso button{pointer-events:auto}
 [data-vista=ver] .aviso{bottom:calc(8px + env(safe-area-inset-bottom))}
 .aviso button{color:var(--rojo);background:none;border:0;padding:8px 0 8px 14px;text-decoration:underline;cursor:pointer}
 @media (max-height:740px){.carta.imagen .marco{height:42dvh}}
@@ -368,7 +401,10 @@ dialog .nota,dialog label{color:var(--gris)}
   .carta .dice>p,.opciones button,.respuesta{font-size:16px}
   .idea .dice{max-width:620px}
   .pregunta .dice,.prueba .dice,.cierre .dice{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:36px;align-items:center;padding-top:40px}
-  .prueba .dice>.pasos{grid-column:2;grid-row:1/3;margin:0}
+  .te-sirve{padding:0}
+  .te-sirve p+p+p{display:none}
+  .prueba .dice>.pasos{grid-column:2;grid-row:1/4;margin:0}
+  .prueba .dice{align-content:center;row-gap:8px}
   .prueba .pasos li{padding:9px 0;font-size:16px}
   .cierre .dice{align-items:start}
   .opciones button{min-height:50px}
@@ -388,7 +424,7 @@ dialog .nota,dialog label{color:var(--gris)}
   #visor[open]{grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(190px,28vw)}
   #visor .foto{grid-area:1/1/3/2;height:100dvh}
   #visor p{grid-area:1/2;align-self:end;max-height:60dvh;padding-left:20px}
-  #visor .boton{grid-area:2/2;margin-left:20px}
+  #visor .fila{grid-area:2/2;margin-left:20px;flex-wrap:wrap}
   #dibujo[open]{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 150px;gap:0 14px}
   #dibujo .lienzo{grid-area:1/1/3/2;margin:-10px 0 -10px calc(-1*var(--izq))}
   #dibujo .fila{flex-direction:column-reverse;gap:4px}
@@ -396,9 +432,19 @@ dialog .nota,dialog label{color:var(--gris)}
   #dibujo .pinceles{flex-direction:column;justify-content:space-evenly}
   #dibujo .pinceles button{min-height:38px}
   #dibujo .pinceles i{display:none}
-  .linea-ruta,.invita,.repaso{align-self:center;align-content:start;margin:0 44px;padding:0;max-width:300px}
+  .linea-ruta,.invita,.repaso,.dia-libre,#vista>.respuesta-tuya{align-self:center;align-content:start;margin:0 44px;padding:0;max-width:300px}
   .trio{margin:0;width:300px}
   .trio img{max-height:120px}
+  .dia-libre,#vista>.respuesta-tuya{max-height:calc(var(--alto) - 24px);width:340px;max-width:none;overflow-y:auto}
+  #vista>.respuesta-tuya{padding:18px 20px}
+  .repaso{max-height:calc(var(--alto) - 24px);overflow-y:auto}
+  #subrayado{max-width:none;grid-template-columns:minmax(0,1fr) 230px;column-gap:28px;gap:4px 28px;padding-top:8px;padding-bottom:8px}
+  #subrayado>.dato{grid-column:1/3}
+  .para{grid-template-columns:repeat(3,auto);grid-row:2/4}
+  .para button{min-height:44px;font-size:15px}
+  .subrayando #vista,.subrayando .cartas{padding-bottom:170px}
+  .subrayando[data-vista=feed] #vista{padding-bottom:0}
+  [data-vista=hacer] .reto{padding-top:0;height:auto}
   .ojo{grid-template-columns:minmax(0,1fr) 260px;column-gap:28px;align-content:start}
   .ojo>.separada{grid-column:1/3}
   .ojo .cuadro{grid-row:2/7;height:calc(var(--alto) - 90px);min-height:0}

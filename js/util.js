@@ -33,3 +33,23 @@ export function avisar(texto, accion) {
   clearTimeout(reloj);
   reloj = setTimeout(() => a.replaceChildren(), accion ? 7000 : 3000);
 }
+
+/** Un campo para escribir que siempre dice si ya quedó guardado. Se guarda solo al parar de escribir, y también con el botón. */
+export function escribible({ id, valor = '', ayuda = '', nombre, guardar }) {
+  let guardado = valor.trim(), espera;
+  const campo = h('textarea', { id, rows: 1, value: valor, placeholder: ayuda, 'aria-label': nombre, autocomplete: 'off', enterkeyhint: 'done' });
+  const boton = h('button', { type: 'button', className: 'boton rojo', onclick: () => campo.blur() }, 'Guardar'), dice = h('p', { className: 'dato', role: 'status' });
+  const crecer = () => { if (!campo.isConnected) return; campo.style.height = 'auto'; campo.style.height = campo.scrollHeight + 2 + 'px'; };
+  const poner = () => { const falta = campo.value.trim() !== guardado; boton.hidden = !falta; dice.textContent = falta || !guardado ? '' : 'Guardado'; };
+  const listo = async () => { clearTimeout(espera); const v = campo.value.trim(); if (v !== guardado) { await guardar(v); guardado = v; } poner(); };
+  campo.addEventListener('input', () => { crecer(); poner(); clearTimeout(espera); espera = setTimeout(listo, 1500); });
+  campo.addEventListener('change', listo);
+  campo.addEventListener('focus', crecer);
+  // "Listo" en el teclado guarda y lo cierra.
+  campo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); campo.blur(); } });
+  // El botón no le quita el foco al campo antes de tiempo: si no, el teclado baja y el toque cae en otro lado.
+  boton.addEventListener('pointerdown', e => e.preventDefault());
+  poner();
+  requestAnimationFrame(crecer);
+  return h('div', { className: 'escribible' }, campo, h('div', { className: 'fila' }, boton, dice));
+}

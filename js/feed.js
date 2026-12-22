@@ -1,12 +1,13 @@
 import { todos, uno, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
-import { h, dato, fechaDia, avisar } from './util.js';
+import { h, dato, fechaDia, avisar, escribible } from './util.js';
 import { abrirHoja } from './hoja.js';
-import { reto } from './reto.js';
 import { dibujar } from './dibujo.js';
 import { foto } from './marcas.js';
 import { invitacion } from './ojo.js';
 import { rutaDe, deRuta, repaso } from './ruta.js';
+import { subrayable, contestadas, vuelve, guardarImagen } from './subrayar.js';
+import { semana } from './semana.js';
 
 export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
 const enlace = (url, texto) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texto);
@@ -18,12 +19,18 @@ visor.onclick = () => visor.close();
 /** La imagen sola, completa, a toda la pantalla. Si es de un referente, se puede marcar y llevar al cuaderno. */
 export function ver(src, pie, { marcas, de, archivo } = {}) {
   visor.replaceChildren(foto(src, pie, marcas), h('p', {}, pie),
-    de && h('button', { type: 'button', className: 'boton', onclick: async e => {
+    de && h('div', { className: 'fila' }, h('button', { type: 'button', className: 'boton', onclick: async e => {
       e.stopPropagation();
       visor.close();
       const m = await dibujar(src);
       if (m) abrirHoja({ titulo: '¿Qué viste ahí?', texto: '', ref: { id: de.id, titulo: de.titulo }, extra: { recorte: { imagen: archivo, marcas: m } } });
     } }, 'Marcar'),
+    h('button', { type: 'button', className: 'boton', onclick: e => {
+      e.stopPropagation();
+      const i = visor.querySelector('img'), forma = i.naturalHeight / i.naturalWidth || undefined;
+      visor.close();
+      guardarImagen(de, archivo, pie, forma);
+    } }, 'Guardar')),
     h('button', { type: 'button', className: 'cerrar' }, 'Cerrar'));
   visor.showModal();
 }
@@ -95,15 +102,11 @@ export async function gusto(r) {
     const robo = h('button', { type: 'button', className: 'lineal', onclick: () => abrirHoja({ ref: { id: r.id, titulo: r.titulo } }) }, 'Robarle algo');
     const nodos = [h('div', { className: 'fila' }, boton, robo)];
     if (si) {
-      const campo = h('textarea', { id: 'porque-' + r.id, rows: 2, value: g.porque || '', placeholder: 'La luz, la voz, no sé…' });
-      const guardar = async () => {
+      const campo = escribible({ id: 'porque-' + r.id, valor: g.porque, ayuda: 'La luz, la voz, no sé…', guardar: async porque => {
         const ahora = await uno('gustos', r.id);
-        if (!ahora || ahora.borrada || ahora.porque === campo.value.trim()) return;
-        await anotar('gustos', { ...ahora, porque: campo.value.trim() });
-        avisar('Porqué guardado.');
-      };
-      campo.addEventListener('change', guardar);
-      nodos.push(h('label', { htmlFor: campo.id }, '¿Por qué?'), campo);
+        if (ahora && !ahora.borrada) await anotar('gustos', { ...ahora, porque });
+      } });
+      nodos.push(h('label', { htmlFor: 'porque-' + r.id }, '¿Por qué?'), campo);
     }
     caja.replaceChildren(...nodos);
   };
@@ -124,19 +127,20 @@ export async function verFeed(fecha) {
       h('a', { className: 'mirar', href: ir, tabIndex: -1, 'aria-hidden': 'true' }, await portada(p)),
       h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
+    n === 0 && await semana(d),
+    ...await contestadas(d),
     await rutaDe(d),
     await alrededor(p),
     n === 0 && await invitacion(),
-    n === 0 && await reto(),
     ...await Promise.all(d.extras.map(async e => {
       const src = await urlDe('feed/img/' + e.imagen.archivo);
       return h('article', { className: 'extra' },
         h('button', { type: 'button', className: 'mirar', 'aria-label': 'Ver completa: ' + e.imagen.pie, onclick: () => src && ver(src, e.imagen.pie, { de: e, archivo: e.imagen.archivo }) }, await portada(e)),
         h('div', { className: 'cedula' }, h('h2', {}, e.titulo), dato(`${e.autor}, ${e.anio}`), dato(e.medio), e.fuera && dato('Fuera de tu zona'),
-        h('details', {}, h('summary', {}, 'Qué es esto'), h('p', {}, e.texto), h('p', {}, enlace(e.url, e.enlace))),
+        h('details', {}, h('summary', {}, 'Qué es esto'), subrayable('p', {}, e.texto, e, 'feed/' + d.fecha), h('p', {}, enlace(e.url, e.enlace))),
         await gusto(e), await llegada(e)));
     })),
-    repaso(d),
+    n === 0 && await vuelve(d) || repaso(d),
     lista.length > 1 && h('section', { className: 'antes' }, dato('Otros días'), h('ul', {}, lista.filter(x => x !== d).map(x =>
       h('li', {}, h('a', { href: '#feed/' + x.fecha }, h('span', { className: 'dato' }, fechaDia(x.fecha)), x.principal.titulo))))),
   ];
@@ -151,10 +155,10 @@ export async function verLectura(id) {
     h('article', { className: 'lectura' },
       await imagen(p.imagen, 'ancha', p),
       ficha(p), h('h1', {}, p.titulo), dato(p.medio),
-      h('p', { className: 'entrada' }, p.entrada),
+      subrayable('p', { className: 'entrada' }, p.entrada, p, 'leer/' + p.id),
       ...(await Promise.all(p.lectura.map(async s => [
-        h('h2', {}, s.titulo), s.imagen && await imagen(s.imagen, '', p), ...s.parrafos.map(t => h('p', {}, t))]))).flat(),
-      h('aside', { className: 'papel' }, dato('Para probar'), h('p', { className: 'frase' }, p.robar)),
+        h('h2', {}, s.titulo), s.imagen && await imagen(s.imagen, '', p), ...s.parrafos.map(t => subrayable('p', {}, t, p, 'leer/' + p.id))]))).flat(),
+      h('aside', { className: 'papel' }, dato('Para probar'), subrayable('p', { className: 'frase' }, p.robar, p, 'leer/' + p.id)),
       await gusto(p), await llegada(p), await deRuta(d),
       h('section', { className: 'enlaces' }, dato('Para ver'), h('ul', {}, p.ver.map(v => h('li', {}, enlace(v.url, v.texto)))),
         dato('De dónde salió esto'), h('ul', {}, p.fuentes.map(v => h('li', {}, enlace(v.url, v.texto)))))),

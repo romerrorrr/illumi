@@ -48,7 +48,9 @@ export async function verOjo() {
       n++; await pintar();
       caja.querySelector('h1,.dato')?.scrollIntoView({ block: 'nearest' });
     };
-    const campo = h('textarea', { id: 'porque-ojo', rows: 1, value: antes?.porque || '', placeholder: 'El color, la soledad, no sé…' });
+    const dice = dato(), decir = () => { dice.textContent = campo.value.trim() === (antes?.porque || '') ? (antes?.porque ? 'Guardado' : '') : 'Se guarda cuando toques “No es para mí” o “Me llama”.'; };
+    const campo = h('textarea', { id: 'porque-ojo', rows: 1, value: antes?.porque || '', placeholder: 'El color, la soledad, no sé…', oninput: () => decir() });
+    decir();
     caja.replaceChildren(
       h('div', { className: 'fila separada' }, dato(h('b', {}, String(n + 1)), ` de ${total}`),
         h('span', { className: 'fila' }, n > 0 && h('button', { type: 'button', className: 'lineal', onclick: () => { n--; pintar(); } }, 'Anterior'), h('a', { href: '#feed', className: 'salir' }, 'Seguir después'))),
@@ -56,7 +58,7 @@ export async function verOjo() {
       h('div', { className: 'responde' },
         h('button', { type: 'button', className: 'boton', 'aria-pressed': String(antes?.reaccion === 'no'), onclick: responder('no') }, 'No es para mí'),
         h('button', { type: 'button', className: 'boton si', 'aria-pressed': String(antes?.reaccion === 'si'), onclick: responder('si') }, 'Me llama')),
-      h('label', { htmlFor: campo.id }, '¿Por qué? Solo si quieres'), campo,
+      h('label', { htmlFor: campo.id }, '¿Por qué? Solo si quieres'), campo, dice,
       h('details', {}, h('summary', {}, 'Qué es'), h('p', {}, i.pie), h('p', { className: 'nota' }, i.credito, '. ', h('a', { href: i.pagina, target: '_blank', rel: 'noopener noreferrer' }, 'De dónde salió'))));
     const sigue = s.imagenes[n + 1];
     if (sigue) urlDe('ojo/img/' + sigue.archivo).then(u => { if (u) new Image().src = u; });

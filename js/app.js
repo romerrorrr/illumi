@@ -3,7 +3,9 @@ import { estado, alCambiar, sincronizar, pendientes, anotar } from './sincro.js'
 import { h, avisar } from './util.js';
 import { verFeed, verLectura } from './feed.js';
 import { verCuaderno, verIndice, alAbrir } from './cuaderno.js';
-import { verPared, alColgar, enMano } from './pared.js';
+import { verArchivo } from './archivo.js';
+import { verHacer } from './hacer.js';
+import { cargar, mostrarSubrayado } from './subrayar.js';
 import { verCartas } from './cartas.js';
 import { verOjo } from './ojo.js';
 import { verRuta } from './ruta.js';
@@ -61,30 +63,45 @@ function enPortada() {
   document.body.classList.toggle('en-portada', !!r && r.bottom > innerHeight / 2 && r.right > innerWidth / 2);
 }
 
+const valores = n => [...n.querySelectorAll('input,textarea')].map(x => x.value).join('\n');
+const iguales = (a, b) => a.outerHTML === b.outerHTML && valores(a) === valores(b);
+
+// Con el dedo en la pantalla no se cambia nada debajo.
+let dedo = 0;
+addEventListener('pointerdown', () => { dedo = Date.now() + 4000; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { dedo = Date.now() + 350; }, true);
+
 let ultimoHash, turno = 0;
 async function pintar() {
   const mio = ++turno;
   const hash = location.hash.slice(1) || 'feed';
-  const [seccion, dato] = hash.split('/');
+  const [ruta, marca] = hash.split('~'), [seccion, dato] = ruta.split('/');
+  await cargar();
   const nodos = await ({
-    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: verPared, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ojo: verOjo, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
+    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ojo: verOjo, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
-  if (cambio && ultimoHash?.startsWith('mesa/')) soltarMesa();
+  if (cambio && ultimoHash?.startsWith('mesa/') && seccion !== 'mesa') soltarMesa();
   const alto = scrollY, lado = vista.scrollLeft;
-  vista.replaceChildren(...nodos.filter(Boolean));
+  // Lo que estaba abierto sigue abierto cuando la pantalla se actualiza.
+  const abiertos = cambio ? [] : [...vista.querySelectorAll('details[open]>summary')].map(s => s.textContent), nuevos = nodos.filter(Boolean);
+  for (const s of nuevos.flatMap(n => [...n.querySelectorAll('details>summary')])) if (abiertos.includes(s.textContent)) { abiertos.splice(abiertos.indexOf(s.textContent), 1); s.parentNode.open = true; }
+  // Si es la misma pantalla, solo se cambia lo que cambió: así ningún toque se pierde a la mitad.
+  const viejos = [...vista.children];
+  if (cambio || viejos.length !== nuevos.length) vista.replaceChildren(...nuevos);
+  else nuevos.forEach((n, i) => { if (n !== viejos[i] && !iguales(n, viejos[i])) viejos[i].replaceWith(n); });
   document.body.dataset.vista = seccion;
   for (const a of document.querySelectorAll('[data-seccion]')) {
-    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', ruta: 'feed', indice: 'taller', cuaderno: 'taller', mesa: 'taller' }[seccion] || seccion);
+    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', ruta: 'feed', indice: 'taller', cuaderno: 'taller', mesa: 'taller', hacer: 'taller' }[seccion] || seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
   if (seccion === 'cuaderno') alAbrir(cambio);
-  if (seccion === 'pared') alColgar();
   if (cambio) alMostrar(seccion === 'taller');
   const [y, x] = cambio ? posiciones.get(hash) || [0, 0] : [alto, lado];
   scrollTo(0, y);
   vista.scrollLeft = x;
+  if (cambio && marca && seccion !== 'cuaderno') mostrarSubrayado(marca);
   enPortada();
   if (cambio && ultimoHash !== undefined) vista.focus({ preventScroll: true });
   ultimoHash = hash;
@@ -102,8 +119,8 @@ const escribiendo = () => vista.contains(document.activeElement) && /^(TEXTAREA|
 let espera, falta = false;
 const repintar = () => {
   // Las tarjetas no se vuelven a pintar mientras alguien las recorre.
-  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas') || ultimoHash === 'ojo' && vista.querySelector('.ojo') || ultimoHash?.startsWith('mesa/') && vista.querySelector('.mesa')) return;
-  clearTimeout(espera); espera = setTimeout(() => { if (enMano()) return repintar(); if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
+  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas') || ultimoHash?.startsWith('leer/') && vista.querySelector('.lectura') || ultimoHash === 'ojo' && vista.querySelector('.ojo') || ultimoHash?.startsWith('mesa/') && vista.querySelector('.mesa')) return;
+  clearTimeout(espera); espera = setTimeout(() => { if (Date.now() < dedo) return repintar(); if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
 vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(); }, 300));
 
 alCambiar(async que => {
@@ -118,6 +135,8 @@ async function mudar() {
   for (const k of ['notas', 'pruebas', 'sinInstalar']) localStorage.removeItem('illumi.' + k);
 }
 
+// Sin esto, el iPhone no muestra el botón hundido al tocarlo.
+document.addEventListener('touchstart', () => {}, { passive: true });
 // El contorno de foco se muestra solo a quien usa teclado.
 addEventListener('keydown', e => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('teclado'); }, true);
 addEventListener('pointerdown', () => document.documentElement.classList.remove('teclado'), true);
@@ -129,7 +148,7 @@ if ('serviceWorker' in navigator) {
   const habia = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js');
   // Versión nueva: recarga sola, salvo que haya algo a medio escribir.
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !escribiendo() && !$('#hoja').open && !$('.mesa')) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !escribiendo() && !$('#hoja').open && !$('.mesa') && $('#subrayado').hidden) location.reload(); });
 }
 await mudar();
 await pintar();

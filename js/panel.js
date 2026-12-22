@@ -1,5 +1,6 @@
 // Un panel que sube desde abajo. Sirve para escoger algo sin perder de vista la mesa.
 import { h } from './util.js';
+import { soltarTeclado } from './quieta.js';
 
 const caja = document.querySelector('#panel');
 caja.addEventListener('click', e => { if (e.target === caja) cerrar(); });
@@ -7,6 +8,7 @@ caja.addEventListener('click', e => { if (e.target === caja) cerrar(); });
 // El navegador avisa tarde que un panel se cerró. Se atiende al momento, para que no borre el que se abre enseguida.
 let alIrse = null;
 function cerrar() {
+  soltarTeclado();
   const f = alIrse;
   alIrse = null;
   if (caja.open) caja.close();
