@@ -1,7 +1,9 @@
 // El estudio en 3D: sirve para entrar, escoger mesa y pintarle los ojos al Daruma.
-// La luz ya viene pintada en las texturas, así el celular no calcula ninguna sombra.
+// La luz ya viene pintada en las texturas, así el celular no calcula ninguna sombra. Son tres por parte (cielo, sol y
+// lámparas) y se suman una sola vez al abrir, según la hora del celular.
 import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector2, Raycaster, Mesh, BoxGeometry, CircleGeometry, MeshBasicMaterial,
-  TextureLoader, CanvasTexture, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, Color, DoubleSide } from 'three';
+  TextureLoader, CanvasTexture, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, DoubleSide, ShaderMaterial, WebGLRenderTarget,
+  PlaneGeometry, OrthographicCamera, LinearMipmapLinearFilter, LinearFilter } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const PARTES = ['piso', 'cuarto', 'cosas', 'fondo', 'daruma', 'revista', 'expo'];
@@ -18,6 +20,39 @@ const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const suave = t => t * t * (3 - 2 * t);
 const TINTA = '#15110f', LLENO = .86;
 
+/* ---------- la hora ---------- */
+// [hora, cielo, sol, lámparas]. Entre una y otra la luz cambia poco a poco.
+const HORAS = [
+  [0, [.035, .045, .085], [0, 0, 0], 1.9],
+  [5.2, [.035, .045, .085], [0, 0, 0], 1.9],
+  [6.4, [.24, .28, .44], [.10, .045, .03], 1.1],
+  [7.6, [.72, .82, 1.04], [.62, .52, .46], .35],
+  [10, [1.3, 1.32, 1.38], [1.0, 1.12, 1.42], .12],
+  [14, [1.28, 1.28, 1.28], [1.15, 1.17, 1.28], .3],
+  [16.4, [1, 1, 1], [1, 1, 1], 1],
+  [17.8, [.66, .5, .56], [1.05, .58, .3], 1.15],
+  [18.8, [.15, .16, .36], [.14, .04, .015], 1.5],
+  [20, [.035, .045, .085], [0, 0, 0], 1.9],
+  [24, [.035, .045, .085], [0, 0, 0], 1.9],
+];
+const LUCES = ['cielo', 'sol', 'lampara'];
+function luzDe(fecha) {
+  const h = fecha.getHours() + fecha.getMinutes() / 60, i = HORAS.findIndex(x => x[0] > h), [a, b] = [HORAS[i - 1], HORAS[i]], t = (h - a[0]) / (b[0] - a[0]);
+  const m = (x, y) => x + (y - x) * t, lampara = m(a[3], b[3]);
+  return { cielo: a[1].map((x, k) => m(x, b[1][k])), sol: a[2].map((x, k) => m(x, b[2][k])), lampara: [lampara, lampara, lampara] };
+}
+const PLANO = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+// Suma las tres luces y las pasa por la misma curva de color con la que se calculó el cuarto.
+const SUMA = `varying vec2 v; uniform sampler2D cielo, sol, lampara, color; uniform vec3 kc, ks, kl;
+  vec3 lin(sampler2D t){ return pow(texture2D(t, v).rgb, vec3(2.2)); }
+  vec3 corte(vec3 p, float b){ return texture2D(color, vec2((b * 32. + p.r * 31. + .5) / 1024., (p.g * 31. + .5) / 32.)).rgb; }
+  void main(){
+    vec3 x = lin(cielo) * kc + lin(sol) * ks + lin(lampara) * kl;
+    vec3 p = clamp((log2(x + 1. / 1024.) + 10.) / 16., 0., 1.);
+    float b = p.b * 31., i = min(floor(b), 30.);
+    gl_FragColor = vec4(mix(corte(p, i), corte(p, i + 1.), b - i), 1.);
+  }`;
+
 /**
  * Arma el estudio dentro de `caja`. `alEntrar(i)` avisa que la cámara llegó a la mesa i;
  * `alPintar(trazos)` avisa que cambió la tinta de los ojos; `alAcercar(si)`, que se está frente al Daruma.
@@ -29,22 +64,53 @@ export async function montar(caja, { alEntrar, alPintar, alAcercar, alAvanzar })
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
   pintor.toneMapping = NoToneMapping;
   const escena = new Scene(), camara = new PerspectiveCamera(76, 1, .05, 30), rayo = new Raycaster();
-  escena.background = new Color('#dfe6ea');
   let raf = 0, viaje = null, tocando = false, W = 1, H = 1, visible = true, cerca = false;
   const giro = { x: 0, y: 0, tx: 0, ty: 0 };
 
   /* ---------- carga ---------- */
   const glb = new GLTFLoader(), tex = new TextureLoader();
-  let van = 0, daruma;
+  let van = 0, daruma, luz = luzDe(new Date()), cuando = Date.now();
+  const [fuerza, color] = await Promise.all([fetch(MODELOS + 'luz.json').then(r => r.json()), tex.loadAsync(MODELOS + 'color.png')]);
+  color.generateMipmaps = false; color.minFilter = color.magFilter = LinearFilter;
+  const hoja = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: PLANO, fragmentShader: SUMA, depthTest: false, depthWrite: false,
+    uniforms: { cielo: {}, sol: {}, lampara: {}, color: { value: color }, kc: { value: new Vector3() }, ks: { value: new Vector3() }, kl: { value: new Vector3() } } }));
+  const mesaDeLuz = new Scene(), frente = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  mesaDeLuz.add(hoja);
+  const partes = {};
+  /** Baja las luces que pesan a esta hora (las débiles, en chico), las suma y guarda solo el resultado. */
+  async function iluminar(n) {
+    const u = hoja.material.uniforms, k = LUCES.map(l => new Vector3(...luz[l]).multiplyScalar(fuerza[n][l]));
+    const ts = await Promise.all(LUCES.map(async l => {
+      // La luz que casi no se nota baja en pequeño. Sin conexión sirve la que ya esté guardada.
+      const chica = Math.max(...luz[l]) < .2, baja = c => tex.loadAsync(`${MODELOS}${n}-${l}${c ? '-s' : ''}.jpg`), t = await baja(chica).catch(() => baja(!chica));
+      t.flipY = false; t.generateMipmaps = false; t.minFilter = LinearFilter;
+      return t;
+    }));
+    LUCES.forEach((l, i) => { u[l].value = ts[i]; });
+    u.kc.value = k[0]; u.ks.value = k[1]; u.kl.value = k[2];
+    const p = partes[n], lado = Math.max(...ts.map(t => t.image.width));
+    p.hoja ??= new WebGLRenderTarget(lado, lado, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: n === 'piso' || n === 'revista' || n === 'expo' ? 4 : 2 });
+    pintor.setRenderTarget(p.hoja); pintor.render(mesaDeLuz, frente); pintor.setRenderTarget(null);
+    p.mat.uniforms.map.value = p.hoja.texture;
+    ts.forEach(t => t.dispose());
+  }
   await Promise.all(PARTES.map(async n => {
-    const [g, t] = await Promise.all([glb.loadAsync(`${MODELOS}${n}.glb`), tex.loadAsync(`${MODELOS}${n}.jpg`)]);
-    t.colorSpace = SRGBColorSpace; t.flipY = false; t.anisotropy = n === 'piso' || n === 'revista' || n === 'expo' ? 4 : 2;
-    const mat = new MeshBasicMaterial({ map: t, side: n === 'cosas' || n === 'fondo' ? DoubleSide : 0 });
+    const g = await glb.loadAsync(`${MODELOS}${n}.glb`);
+    const mat = new ShaderMaterial({ uniforms: { map: {} }, vertexShader: PLANO, fragmentShader: 'varying vec2 v; uniform sampler2D map; void main(){ gl_FragColor = texture2D(map, v); }', side: n === 'cosas' || n === 'fondo' ? DoubleSide : 0 });
     g.scene.traverse(o => { if (o.isMesh) { o.material = mat; if (n === 'daruma') daruma = o; } });
+    partes[n] = { mat };
+    await iluminar(n);
     escena.add(g.scene);
-    pintor.initTexture(t);
     alAvanzar(++van / PARTES.length);
   }));
+  /** Si pasó un rato, la luz se pone al día. */
+  async function ponerHora() {
+    if (Date.now() - cuando < 15 * 60e3) return;
+    cuando = Date.now(); luz = luzDe(new Date());
+    for (const n of PARTES) await iluminar(n).catch(() => {});
+    despertar();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) ponerHora(); });
   escena.updateMatrixWorld(true);
   caja.append(lienzo, letreros);
   // Zonas invisibles para tocar cada mesa con el dedo.
@@ -249,6 +315,6 @@ export async function montar(caja, { alEntrar, alPintar, alAcercar, alAvanzar })
     ojos(lista) { if (trazo) return; trazos = [...lista]; ojos.forEach((_, i) => entintar(i)); },
     borrarUltimo() { const u = trazos.pop(); if (u) { entintar(u.ojo); alPintar(trazos); } },
     /** Al volver de una mesa la cámara sube; al salir del Taller deja de dibujar. */
-    mostrar(si) { visible = si; antes = 0; if (si) { medir(); if (viaje?.t === 1) regresar(); } },
+    mostrar(si) { visible = si; antes = 0; if (si) { medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
   };
 }
