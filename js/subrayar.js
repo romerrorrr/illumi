@@ -134,7 +134,7 @@ async function abrir(s, bloque) {
   // La frase nunca queda debajo de la barra.
   requestAnimationFrame(() => {
     const m = (bloque.isConnected ? bloque : document).querySelector(`[data-sub="${s.id}"]`)?.getBoundingClientRect(), t = barra.getBoundingClientRect().top - 16;
-    if (m && m.bottom > t) (document.querySelector('.cartas') || document.querySelector('#rollo')).scrollBy({ top: m.bottom - t, behavior: 'smooth' });
+    if (m && m.bottom > t) (document.querySelector('.cartas') || window).scrollBy({ top: m.bottom - t, behavior: 'smooth' });
   });
 }
 addEventListener('hashchange', cerrarBarra);

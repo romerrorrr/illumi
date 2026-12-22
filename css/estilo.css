@@ -8,19 +8,21 @@
   color-scheme:light;
   --muro:#E9E8E5;--piso:#C9C6C0;--papel:#FFF;--tinta:#161616;--gris:#625E57;--linea:#C4C1BA;--rojo:#C5202B;--vino:#841519;
   --colgada:0 1px 2px rgb(0 0 0/.24),0 12px 20px -10px rgb(0 0 0/.38);
+  --pantalla:100svh;
   --titular:Unbounded,"Arial Black",sans-serif;
   --izq:max(20px,env(safe-area-inset-left));--der:max(20px,env(safe-area-inset-right));
   --arriba:calc(64px + env(safe-area-inset-top));--menu:calc(68px + env(safe-area-inset-bottom));
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--muro);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
-/* La página en sí nunca se desplaza: en el iPhone, eso corría todo hacia arriba al cambiar de pantalla.
-   Lo que se desplaza es #rollo, que está adentro. */
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{position:fixed;inset:0;margin:0;color:var(--tinta);font:400 17px/1.5 Manrope,system-ui,sans-serif}
-#rollo{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior-y:contain;scrollbar-width:none}
-.larga{margin:0 auto;max-width:680px;min-height:100%;padding:env(safe-area-inset-top) var(--der) calc(40px + var(--menu)) var(--izq)}
+/* En la app instalada, el iPhone achica la pantalla 62 puntos cuando la página no alcanza a desplazarse, y queda una franja abajo.
+   Por eso la página siempre mide un poco más que la pantalla. --alta la pone js/quieta.js. */
+html{min-height:max(calc(100vh + 1px),var(--alta,0px));background:var(--muro);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{
+  margin:0 auto;max-width:680px;min-height:max(100vh,var(--alta,0px));color:var(--tinta);
+  font:400 17px/1.5 Manrope,system-ui,sans-serif;
+  padding:env(safe-area-inset-top) var(--der) calc(40px + var(--menu)) var(--izq);
+}
 p,h1,h2,ul,ol,figure{margin:0}
 ul,ol{padding:0;list-style:none}
 a{color:inherit;text-underline-offset:4px}
@@ -81,7 +83,7 @@ figcaption{font-size:14px;line-height:1.4;color:var(--gris);margin-top:8px}
 .portada img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--foco)}
 .principal{display:grid;margin-inline:calc(-1*var(--izq)) calc(-1*var(--der))}
 .principal>*{grid-area:1/1}
-.principal .portada{height:calc(100svh - var(--menu) - env(safe-area-inset-top));min-height:460px;box-shadow:none}
+.principal .portada{height:calc(var(--pantalla) - var(--menu) - env(safe-area-inset-top));min-height:460px;box-shadow:none}
 .principal .portada::after{content:"";position:absolute;inset:0;background:linear-gradient(rgb(0 0 0/.42),transparent 26%,transparent 42%,rgb(0 0 0/.72) 78%,rgb(0 0 0/.8))}
 .encima{position:relative;align-self:end;display:grid;gap:10px;justify-items:start;padding:0 20px 22px;color:#fff;pointer-events:none}
 .encima .dato{color:#fff}
@@ -271,10 +273,10 @@ mark{background:linear-gradient(transparent 62%,rgb(197 32 43/.34) 62%,rgb(197 3
 .indice strong{font-size:18px;line-height:1.35;overflow-wrap:anywhere}
 
 /* Tarjetas: una cosa colgada por pantalla */
-[data-vista=ver] .larga{padding-bottom:0}
+[data-vista=ver]{padding-bottom:0}
 [data-vista=ver] .barra,[data-vista=ver] .menu{display:none}
 .cartas{position:fixed;inset:0;margin:0 auto;max-width:680px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;outline:0}
-.carta{min-height:100dvh;overflow:clip;scroll-snap-align:start;display:grid;grid-template-rows:auto 1fr auto;gap:18px;padding:calc(64px + env(safe-area-inset-top)) var(--der) calc(14px + env(safe-area-inset-bottom)) var(--izq)}
+.carta{min-height:var(--pantalla);overflow:clip;scroll-snap-align:start;display:grid;grid-template-rows:auto 1fr auto;gap:18px;padding:calc(64px + env(safe-area-inset-top)) var(--der) calc(14px + env(safe-area-inset-bottom)) var(--izq)}
 .carta>.dice{grid-row:2;align-self:center;display:grid;gap:14px;width:100%}
 .carta>.fila,.carta>.dato{grid-row:3;min-height:44px}
 .carta.imagen figure{margin-right:calc(-1*var(--der))}
@@ -347,8 +349,8 @@ dialog .nota,dialog label{color:var(--gris)}
 
 /* Celular de lado: el muro se recorre hacia la derecha y el menú sigue en el piso */
 @media (orientation:landscape) and (max-height:540px){
-  :root{--arriba:0px;--menu:calc(50px + env(safe-area-inset-bottom)*.6);--izq:max(28px,env(safe-area-inset-left));--der:max(28px,env(safe-area-inset-right));--alto:calc(100svh - var(--menu))}
-  .larga{max-width:none;padding-top:0}
+  :root{--arriba:0px;--menu:calc(50px + env(safe-area-inset-bottom)*.6);--izq:max(28px,env(safe-area-inset-left));--der:max(28px,env(safe-area-inset-right));--alto:calc(var(--pantalla) - var(--menu))}
+  body{max-width:none;padding-top:0}
   .barra,body:has(.principal) .barra{position:fixed;z-index:3;inset:auto var(--der) 0 var(--izq);height:var(--menu);display:flex;justify-content:space-between;align-items:center;padding:0 0 calc(env(safe-area-inset-bottom)*.6);pointer-events:none;color:inherit}
   .barra a{pointer-events:auto}
   .logo span{display:none}
@@ -360,7 +362,7 @@ dialog .nota,dialog label{color:var(--gris)}
   .menu a,.menu button{padding:8px 10px;min-height:44px}
   .lectura,.bloque,.indice,main>form,main>input,.chips{max-width:640px}
 
-  [data-vista=feed] .larga{padding:0}
+  [data-vista=feed]{padding:0}
   [data-vista=feed] main:has(.principal){display:flex;height:var(--alto);overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none}
   [data-vista=feed] main:has(.principal)>*{flex:none}
   .principal{width:100vw;margin:0;grid-template-columns:1fr 1fr;background:var(--papel)}

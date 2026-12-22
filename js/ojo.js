@@ -40,7 +40,7 @@ export async function verOjo() {
         h('p', {}, si.length ? 'Míralas juntas. Lo que se repite entre ellas es una pista de tu estética.' : 'También sirve: ya sé por dónde no ir.'),
         h('div', { className: 'juntas' }, fotos.filter(x => x?.src).map(x => h('img', { src: x.src, alt: x.i.pie }))),
         h('p', {}, h('a', { className: 'boton', href: '#feed' }, 'Volver al feed')));
-      return document.querySelector('#rollo').scrollTo(0, 0);
+      return scrollTo(0, 0);
     }
     const i = s.imagenes[n], antes = await uno('senales', 'ojo-' + i.id), src = await urlDe('ojo/img/' + i.archivo);
     const responder = reaccion => async () => {

@@ -11,10 +11,11 @@ import { verOjo } from './ojo.js';
 import { verRuta } from './ruta.js';
 import { verTaller, alMostrar } from './estudio.js';
 import { verMesa, soltarMesa } from './mesa.js';
+import { medidas } from './quieta.js';
 import './hoja.js';
 
 const $ = s => document.querySelector(s);
-const vista = $('#vista'), rollo = $('#rollo');
+const vista = $('#vista');
 
 function verLlave() {
   const campo = h('input', { id: 'llave', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'github_pat_' });
@@ -50,6 +51,7 @@ async function verAjustes() {
       h('p', { className: 'frase' }, 'Instalar la app de nuevo'),
       h('p', { className: 'nota' }, 'Copia tu llave, agrega illumi otra vez a la pantalla de inicio y pégala ahí. Tus notas bajan solas.'),
       h('button', { type: 'button', className: 'boton', onclick: copiarLlave }, 'Copiar mi llave')),
+    h('p', { className: 'nota' }, 'Pantalla: ' + medidas()),
   ];
 }
 
@@ -83,7 +85,7 @@ async function pintar() {
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
   if (cambio && ultimoHash?.startsWith('mesa/') && seccion !== 'mesa') soltarMesa();
-  const alto = rollo.scrollTop, lado = vista.scrollLeft;
+  const alto = scrollY, lado = vista.scrollLeft;
   // Lo que estaba abierto sigue abierto cuando la pantalla se actualiza.
   const abiertos = cambio ? [] : [...vista.querySelectorAll('details[open]>summary')].map(s => s.textContent), nuevos = nodos.filter(Boolean);
   for (const s of nuevos.flatMap(n => [...n.querySelectorAll('details>summary')])) if (abiertos.includes(s.textContent)) { abiertos.splice(abiertos.indexOf(s.textContent), 1); s.parentNode.open = true; }
@@ -99,7 +101,7 @@ async function pintar() {
   if (seccion === 'cuaderno') alAbrir(cambio);
   if (cambio) alMostrar(seccion === 'taller');
   const [y, x] = cambio ? posiciones.get(hash) || [0, 0] : [alto, lado];
-  rollo.scrollTo({ top: y, behavior: 'instant' });
+  scrollTo(0, y);
   vista.scrollLeft = x;
   if (cambio && marca && seccion !== 'cuaderno') mostrarSubrayado(marca);
   enPortada();
@@ -108,8 +110,8 @@ async function pintar() {
 }
 // Al volver de una lectura, el feed queda donde estaba.
 const posiciones = new Map();
-const alMover = () => { enPortada(); if (ultimoHash === (location.hash.slice(1) || 'feed') && !/^(leer|mesa|taller)/.test(ultimoHash)) posiciones.set(ultimoHash, [rollo.scrollTop, vista.scrollLeft]); };
-rollo.addEventListener('scroll', alMover, { passive: true });
+const alMover = () => { enPortada(); if (ultimoHash === (location.hash.slice(1) || 'feed') && !/^(leer|mesa|taller)/.test(ultimoHash)) posiciones.set(ultimoHash, [scrollY, vista.scrollLeft]); };
+addEventListener('scroll', alMover, { passive: true });
 addEventListener('resize', () => enPortada());
 // De lado, el feed se recorre hacia la derecha.
 vista.addEventListener('scroll', alMover, { passive: true });

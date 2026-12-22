@@ -1,7 +1,5 @@
 /* El Taller: el estudio en 3D para entrar y las mesas, que son lienzos sin bordes. */
 
-/* Estas pantallas no se desplazan nunca: solo se mueve lo de adentro */
-[data-vista=taller] #rollo,[data-vista=mesa] #rollo{overflow:hidden;overflow:clip}
 .estudio,.estudio:not(.plano) .cuarto,.mesa,.campo{overflow:clip!important}
 
 /* Panel que sube desde abajo */
@@ -41,7 +39,7 @@ button.entrar{cursor:pointer}
 .reloj{font-weight:700;font-size:56px;line-height:1.2;font-variant-numeric:tabular-nums;margin:14px 0 20px}
 
 /* El estudio */
-[data-vista=taller] .barra{position:relative;z-index:1;color:#fff;text-shadow:0 1px 4px rgb(0 0 0/.7);pointer-events:none}
+[data-vista=taller] .barra{position:fixed;inset:env(safe-area-inset-top) var(--der) auto var(--izq);z-index:1;color:#fff;text-shadow:0 1px 4px rgb(0 0 0/.7);pointer-events:none}
 [data-vista=taller] .barra a{pointer-events:auto}
 [data-vista=taller] .estado{color:#fff}
 [data-vista=taller] .logo img{filter:drop-shadow(0 1px 3px rgb(0 0 0/.6))}
@@ -134,7 +132,7 @@ button.entrar{cursor:pointer}
 @media (max-width:359px){.techo-mesa{gap:6px;padding-inline:14px;font-size:16px}.nombre{padding:0 4px;font-size:16px}.menu a,.menu button{padding:12px 4px;font-size:16px}.barra-mesa button{padding:0 9px}.signo{width:36px}}
 @media (prefers-reduced-motion:reduce){.desliza,.desliza .cosa,.cuarto canvas,.letreros{transition:none}}
 @media (orientation:landscape) and (max-height:540px){
-  [data-vista=taller] .barra{position:fixed;z-index:3;color:var(--tinta);text-shadow:none}
+  [data-vista=taller] .barra{inset:auto var(--der) 0 var(--izq);z-index:3;color:var(--tinta);text-shadow:none}
   [data-vista=taller] .estado{color:var(--tinta)}
   [data-vista=taller] .logo img{filter:none}
   .pie-cuarto,.frente{padding-bottom:12px;gap:8px}
