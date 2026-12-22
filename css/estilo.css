@@ -1,0 +1,60 @@
+@font-face{font-family:Unbounded;font-weight:800;font-display:swap;src:url(../fuentes/unbounded-800.woff2) format("woff2")}
+@font-face{font-family:Manrope;font-weight:400;font-display:swap;src:url(../fuentes/manrope-400.woff2) format("woff2")}
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url(../fuentes/manrope-700.woff2) format("woff2")}
+@font-face{font-family:"Space Mono";font-weight:400;font-display:swap;src:url(../fuentes/space-mono-400.woff2) format("woff2")}
+@font-face{font-family:"Space Mono";font-weight:700;font-display:swap;src:url(../fuentes/space-mono-700.woff2) format("woff2")}
+
+:root{
+  color-scheme:dark;
+  --noche:#0D0C0B;--hueso:#F0ECE7;--rojo:#C5202B;--rojo-texto:#E14751;--vino:#841519;
+  --papel:#ECE4D6;--tinta:#161311;--ceniza:#8D837A;--linea:#33302d;
+  --titular:Unbounded,"Arial Black",sans-serif;--mono:"Space Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--noche)}
+body{
+  margin:0 auto;max-width:640px;min-height:100svh;color:var(--hueso);
+  font:400 17px/1.55 Manrope,system-ui,sans-serif;-webkit-text-size-adjust:100%;
+  padding:env(safe-area-inset-top) max(20px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+}
+/* Grano de video */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(../iconos/grano.png);pointer-events:none}
+p{margin:0}
+.mono{font-family:var(--mono);font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ceniza)}
+.barra{display:flex;justify-content:space-between;align-items:center;padding:18px 0;border-bottom:1px solid var(--linea)}
+.logo{display:flex;align-items:center;gap:10px;font:800 21px/1 var(--titular)}
+h1{font:800 clamp(29px,8.6vw,46px)/1.12 var(--titular);text-transform:uppercase;margin:44px 0 18px;overflow-wrap:break-word}
+h1 em{font-style:normal;color:var(--rojo);display:block}
+.intro{color:#b5aca3;margin-bottom:44px}
+
+section{border-top:1px solid var(--linea);padding:20px 0 30px}
+h2{margin:0;font-weight:400;display:flex;gap:10px}
+h2 b,h2 .estado{color:var(--rojo-texto)}
+h2 .estado{margin-left:auto}
+.cuerpo{display:grid;gap:14px;margin-top:18px;justify-items:start}
+.frase{font-weight:700;font-size:23px;line-height:1.25}
+.hecho{display:none;margin-top:14px;color:#b5aca3}
+section.lista .hecho{display:block}
+section.lista .cuerpo:not(.siempre){display:none}
+form{display:grid;gap:12px;width:100%;justify-items:start}
+label{color:#b5aca3}
+input,textarea{width:100%;font:inherit;color:var(--hueso);background:#1a1817;border:1px solid var(--ceniza);border-radius:0;padding:13px 14px;min-height:50px;resize:vertical}
+input::placeholder{color:var(--ceniza)}
+.boton{font:700 14px var(--mono);letter-spacing:.12em;text-transform:uppercase;min-height:50px;padding:0 22px;border:0;border-radius:0;background:var(--vino);color:var(--hueso);cursor:pointer}
+.boton:active{background:var(--rojo)}
+.boton:disabled{opacity:.55}
+.lineal{font:inherit;min-height:44px;padding:0;background:none;border:0;color:var(--hueso);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+:focus-visible{outline:2px solid var(--rojo-texto);outline-offset:3px}
+.nota{font-size:15px;color:#b5aca3}
+.mensaje:not(:empty){margin-top:16px}
+.fila{display:flex;gap:24px;margin-top:6px}
+ol{margin:0;padding-left:22px}li{margin-bottom:6px}
+#notas{list-style:none;width:100%;margin:8px 0 0;padding:0}
+#notas li{border-top:1px solid var(--linea);padding:12px 0;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#notas span{display:block;margin-top:4px;font-size:13px;letter-spacing:.06em}
+
+/* El zine: papel solo para lo especial */
+.papel{background:var(--papel);color:var(--tinta);border:0;padding:30px 24px 34px;display:grid;gap:16px;justify-items:start}
+.riso{font:800 34px/1.1 var(--titular);text-shadow:3px 3px 0 var(--rojo)}
+.sello{font:700 14px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--rojo);border:2px solid;padding:9px 16px;transform:rotate(-2deg)}
