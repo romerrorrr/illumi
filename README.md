@@ -5,3 +5,9 @@ App personal de rom: feed de referentes, cuaderno y taller. Se instala en la pan
 Este repositorio es público y solo guarda la app vacía. Las notas, los likes y el feed viven en el repositorio privado `illumi-diario`.
 
 Es HTML, CSS y JavaScript sin compilar. Al publicar un cambio, sube `VERSION` en `sw.js`.
+
+El cuarto en 3D está en `cuarto/`. `fuente.js` se empaca con esbuild en `cuarto.js`:
+
+    npx esbuild cuarto/fuente.js --bundle --format=esm --minify --legal-comments=none --outfile=cuarto/cuarto.js
+
+Necesita `three` y `cannon-es`. Las luces y las formas de `cuarto/modelo/` salen de Blender, con los programas de `cuarto/blender/`. Si cambian, sube también `ESTUDIO` en `sw.js`.

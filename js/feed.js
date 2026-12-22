@@ -8,6 +8,7 @@ import { invitacion } from './ojo.js';
 import { rutaDe, deRuta, repaso } from './ruta.js';
 import { subrayable, contestadas, vuelve, guardarImagen } from './subrayar.js';
 import { semana } from './semana.js';
+import { cuentoDe } from './darumas.js';
 
 export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
 const enlace = (url, texto) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texto);
@@ -114,6 +115,12 @@ export async function gusto(r) {
   return caja;
 }
 
+/** Lo que respondí a lo que rom contó con sus palabras. */
+async function contado(d) {
+  const c = d.cuentamelo, n = c && await uno('notas', c.de);
+  return n && !n.borrada ? h('section', { className: 'papel respuesta-tuya' }, dato(`Me contaste de ${n.ref?.titulo || 'una lectura'}`), ...cuentoDe(c)) : null;
+}
+
 export async function verFeed(fecha) {
   const lista = await dias();
   if (!lista.length) return null;
@@ -128,6 +135,7 @@ export async function verFeed(fecha) {
       h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
     n === 0 && await semana(d),
+    await contado(d),
     ...await contestadas(d),
     await rutaDe(d),
     await alrededor(p),

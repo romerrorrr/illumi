@@ -2,9 +2,9 @@
 import { uno } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, avisar } from './util.js';
-import { abrirHoja } from './hoja.js';
 import { dias, imagen, gusto, llegada, minutos } from './feed.js';
 import { subrayable, cambiar, cambiarTexto, paraDespues, paraEjercicio } from './subrayar.js';
+import { hacerTarea } from './tareas.js';
 
 const guardar = (texto, p, img) => async () => {
   const creada = new Date().toISOString();
@@ -59,8 +59,8 @@ export async function verCartas(id) {
     h('div', { className: 'dice' }, h('h2', {}, p.prueba.titulo), h('ol', { className: 'pasos' }, p.prueba.pasos.map(t => h('li', {}, t))),
       await paraEjercicio(`${p.prueba.titulo} ${p.prueba.pasos.join(' ')}`, p.id),
       h('div', { className: 'fila' },
-        h('button', { type: 'button', className: 'boton', onclick: () => abrirHoja({ titulo: '¿Qué salió?', texto: '', ref: { id: p.id, titulo: p.titulo }, extra: { etapa: 'prueba' } }) }, 'Ya lo hice'),
-        h('button', { type: 'button', className: 'lineal', onclick: async () => { const s = await paraDespues(p.prueba.titulo, p.prueba.pasos, p); avisar('Quedó en Por hacer, en tu Taller.', { texto: 'Deshacer', hacer: () => cambiar(s.id, { borrada: true }) }); } }, 'Para después'))),
+        h('button', { type: 'button', className: 'boton', onclick: () => hacerTarea({ ...p.prueba, ref: { id: p.id, titulo: p.titulo } }, d.fecha) }, p.prueba.tipo === 'cuentamelo' ? 'Contarlo' : 'Ya lo hice'),
+        p.prueba.tipo !== 'cuentamelo' && h('button', { type: 'button', className: 'lineal', onclick: async () => { const s = await paraDespues(p.prueba.titulo, p.prueba.pasos, p); avisar('Quedó en Por hacer, en tu Taller.', { texto: 'Deshacer', hacer: () => cambiar(s.id, { borrada: true }) }); } }, 'Para después'))),
     paso(total - 1));
 
   const cierre = h('section', { className: 'carta cierre' },

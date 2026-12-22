@@ -1,4 +1,5 @@
-// Las mesas del taller: una por proyecto. Cada mesa es un solo archivo con todo lo que tiene encima.
+// Los proyectos del taller. Cada uno tiene un daruma grande y una mesa, y todo cabe en un solo archivo.
+// Los ojos dicen en qué va: ninguno, una idea sin empezar; uno, en curso; dos, terminado.
 import { todos, uno, poner, quitar } from './almacen.js';
 import { sincronizar, anotar, estado } from './sincro.js';
 import { llave } from './diario.js';
@@ -52,8 +53,23 @@ export async function llevar(id, piezas, archivos) {
   return m.nombre;
 }
 
+/** Cuántos ojos tiene pintados. */
+export const ojosDe = m => new Set((m.trazos || []).map(t => t.ojo)).size;
+export const MAX_EN_CURSO = 3;
+export const enCurso = async () => (await mesas()).filter(m => ojosDe(m) === 1 && !m.terminado);
+export const comoVa = m => m.guardada ? m.soltado ? 'Lo soltaste' : 'Archivado' : m.terminado ? 'Terminado' : ojosDe(m) ? 'En curso' : 'Una idea sin empezar';
+/** Cambia los datos de un proyecto sin tocar lo que tiene encima su mesa. */
+export async function cambiarProyecto(id, cambio) {
+  const m = { ...await leerMesa(id), ...cambio };
+  await anotar('mesas', m);
+  return m;
+}
+export async function crearProyecto(nombre, mas = {}) { const m = { ...await nueva(nombre), ...mas }; await anotar('mesas', m); return m; }
+/** Sale del cuarto y queda en el Archivo, con todo lo suyo. */
+export const soltarProyecto = id => cambiarProyecto(id, { guardada: true, soltado: new Date().toISOString() });
+
 const nueva = async nombre => {
-  const creada = new Date().toISOString(), m = { id: 'm' + creada.replace(/\D/g, '').slice(0, 17), nombre, creada, piezas: [], archivos: [] };
+  const creada = new Date().toISOString(), m = { id: 'm' + creada.replace(/\D/g, '').slice(0, 17), nombre, creada, piezas: [], archivos: [], trazos: [] };
   await guardarMesa(m);
   return m;
 };
@@ -73,37 +89,35 @@ export function aMesa(piezas, archivos = []) {
   if (faltaBajar()) { avisar('Estoy bajando tus mesas. Prueba en un momento.'); return Promise.resolve(false); }
   return new Promise(async si => {
     let hecho = false;
-    const lista = await mesas(), p = panel('¿A qué mesa?', { alCerrar: () => { if (!hecho) si(false); } });
+    const lista = await mesas(), p = panel('¿A qué proyecto?', { alCerrar: () => { if (!hecho) si(false); } });
     const poner = async m => { await llevar(m.id, vestir(piezas), archivos); avisar(`Está en ${m.nombre}.`, { texto: 'Ir a la mesa', hacer: () => { location.hash = '#mesa/' + m.id; } }); si(true); };
     p.llenar(h('ul', { className: 'lista-mesas' }, lista.map(m => h('li', {}, h('button', { type: 'button', className: 'entrar', onclick: () => { hecho = true; p.cerrar(); poner(m); } }, h('strong', {}, m.nombre))))),
       h('button', { type: 'button', className: 'boton', onclick: async () => {
         hecho = true; p.cerrar();
-        const nombre = await pedirTexto({ titulo: 'Nueva mesa', ayuda: 'El nombre del proyecto', corto: true, boton: 'Crear' });
+        const nombre = await pedirTexto({ titulo: 'Nuevo proyecto', ayuda: '¿Cómo se llama?', corto: true, boton: 'Crear' });
         if (nombre) poner(await nueva(nombre)); else si(false);
-      } }, 'Nueva mesa'));
+      } }, 'Nuevo proyecto'));
   });
 }
 
-export async function nuevaMesa() {
-  const nombre = await pedirTexto({ titulo: 'Nueva mesa', valor: '', ayuda: 'El nombre del proyecto', corto: true, boton: 'Crear' });
-  if (!nombre) return;
-  location.hash = '#mesa/' + (await nueva(nombre)).id;
-}
-
-/** Todas las mesas, para entrar, crear o archivar la que ya terminó. */
-export async function escogerMesa(alCambiar) {
-  const lista = await todas(), vivas = lista.filter(m => !m.guardada), guardadas = lista.filter(m => m.guardada);
-  const cuantas = m => m.piezas.length === 1 ? '1 cosa' : m.piezas.length ? m.piezas.length + ' cosas' : 'Vacía';
-  const p = panel('Tus mesas');
-  const cambiar = async (m, guardada) => { p.cerrar(); await guardarMesa({ ...m, guardada }, true); alCambiar?.(); if (guardada) avisar(`Archivaste ${m.nombre}.`, { texto: 'Deshacer', hacer: () => cambiar(m, false) }); };
+/** Todos los proyectos, para entrar, crear, soltar o traer de vuelta. */
+export async function escogerMesa(alSoltar) {
+  const lista = await todas(), vivas = lista.filter(m => !m.guardada && !m.terminado), hechas = lista.filter(m => m.terminado && !m.guardada), sueltas = lista.filter(m => m.guardada);
+  const p = panel('Tus proyectos'), entrar = m => { p.cerrar(); location.hash = '#mesa/' + m.id; };
+  const fila = (m, boton) => h('li', {}, h('button', { type: 'button', className: 'entrar', onclick: () => entrar(m) }, h('strong', {}, m.nombre), h('span', { className: 'dato' }, comoVa(m) + (m.quiero ? `. ${m.quiero}` : ''))), boton);
   p.llenar(
-    h('ul', { className: 'lista-mesas' }, vivas.map(m => h('li', {},
-      h('button', { type: 'button', className: 'entrar', onclick: () => { p.cerrar(); location.hash = '#mesa/' + m.id; } }, h('strong', {}, m.nombre), h('span', { className: 'dato' }, cuantas(m))),
-      vivas.length > 1 && h('button', { type: 'button', className: 'lineal', 'aria-label': 'Archivar la mesa ' + m.nombre, onclick: () => cambiar(m, true) }, 'Archivar')))),
-    guardadas.length > 0 && dato('Archivadas'),
-    guardadas.length > 0 && h('ul', { className: 'lista-mesas' }, guardadas.map(m => h('li', {}, h('span', { className: 'entrar' }, h('strong', {}, m.nombre), h('span', { className: 'dato' }, cuantas(m))),
-      h('button', { type: 'button', className: 'lineal', onclick: () => cambiar(m, false) }, 'Sacar')))),
-    h('button', { type: 'button', className: 'boton rojo', onclick: () => { p.cerrar(); nuevaMesa(); } }, 'Nueva mesa'));
+    h('ul', { className: 'lista-mesas' }, vivas.map(m => fila(m, h('button', { type: 'button', className: 'lineal', 'aria-label': 'Soltar ' + m.nombre, onclick: () => { p.cerrar(); alSoltar(m); } }, 'Soltar')))),
+    hechas.length > 0 && dato('En la repisa'), hechas.length > 0 && h('ul', { className: 'lista-mesas' }, hechas.map(m => fila(m))),
+    sueltas.length > 0 && dato('Fuera del cuarto'),
+    sueltas.length > 0 && h('ul', { className: 'lista-mesas' }, sueltas.map(m => fila(m, h('button', { type: 'button', className: 'lineal', onclick: async () => { p.cerrar(); await cambiarProyecto(m.id, { guardada: false, soltado: undefined }); avisar(`${m.nombre} volvió a tu Taller.`); } }, 'Traer de vuelta')))),
+    h('button', { type: 'button', className: 'boton rojo', onclick: () => { p.cerrar(); nuevoProyecto(); } }, 'Nuevo proyecto'));
+}
+/** Nace como una idea, sin ojos. */
+export async function nuevoProyecto() {
+  const nombre = await pedirTexto({ titulo: 'Nuevo proyecto', ayuda: '¿Cómo se llama?', corto: true, boton: 'Crear' });
+  if (!nombre) return;
+  await crearProyecto(nombre);
+  avisar(`${nombre} llegó a tu Taller, sin ojos.`);
 }
 
 /* Los ojos del Daruma viajan con las mesas. */

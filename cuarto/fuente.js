@@ -1,320 +1,600 @@
-// El estudio en 3D: sirve para entrar, escoger mesa y pintarle los ojos al Daruma.
-// La luz ya viene pintada en las texturas, así el celular no calcula ninguna sombra. Son tres por parte (cielo, sol y
-// lámparas) y se suman una sola vez al abrir, según la hora del celular.
-import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector2, Raycaster, Mesh, BoxGeometry, CircleGeometry, MeshBasicMaterial,
-  TextureLoader, CanvasTexture, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, DoubleSide, ShaderMaterial, WebGLRenderTarget,
-  PlaneGeometry, OrthographicCamera, LinearMipmapLinearFilter, LinearFilter } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+// El taller en 3D. La luz del cuarto se calculó antes, vista desde la entrada, en tres partes (cielo, sol y lámparas) que se
+// suman según la hora del celular. Los darumas son lo único que se mueve: tienen peso, chocan y se vuelven a parar.
+import { WebGLRenderer, Scene, PerspectiveCamera, OrthographicCamera, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Raycaster, Mesh, InstancedMesh,
+  InstancedBufferAttribute, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, BoxGeometry, ShaderMaterial, MeshBasicMaterial, TextureLoader, CanvasTexture, DataTexture,
+  DepthTexture, WebGLRenderTarget, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, DoubleSide, DynamicDrawUsage, UnsignedIntType } from 'three';
+import { World, Body, Vec3, Sphere, Box, SAPBroadphase, Quaternion as Giro } from 'cannon-es';
 
-const PARTES = ['piso', 'cuarto', 'cosas', 'fondo', 'daruma', 'revista', 'expo'];
 const MODELOS = new URL('modelo/', import.meta.url).href;
 // Blender mide con Z hacia arriba; aquí (x, z, -y).
-const PUESTOS = [
-  { centro: new Vector3(-1.14, .78, 1.12), letrero: new Vector3(-1.0, 1.02, 1.0) },
-  { centro: new Vector3(1.16, .78, 1.0), letrero: new Vector3(1.02, 1.14, .9) },
-];
-const ENTRADA = new Vector3(0, 1.72, 4.68), MIRA = new Vector3(0, 1.02, -1.3);
-// Los ojos del Daruma: centro y radio de lo blanco.
-const OJOS = [{ x: -.3687, y: 1.6326, r: .1342 }, { x: .349, y: 1.6489, r: .1396 }];
+const B = (x, y, z) => new Vector3(x, z, -y);
+const ENTRADA = B(0, -4.35, 1.62), MIRA = B(0, 1.5, 1.3);
+const FONDO = 2.45, DERECHA = 2.75;
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const suave = t => t * t * (3 - 2 * t);
+const suave = t => t * t * (3 - 2 * t), acotar = (n, a, b) => Math.min(b, Math.max(a, n));
 const TINTA = '#15110f', LLENO = .86;
+const CM = .2;                                 // el centro de masa, muy abajo
+const PESO = { g: 2.2, m: .5, p: .1 }, ALTO = { g: .47, m: .28, p: .127 };
+// Los ojos, en un daruma de alto 1.
+const OJOS = [{ x: -.165, y: .672, r: .06 }, { x: .1562, y: .6791, r: .0625 }];
+const VIEJO = { p: B(0, 1.62, .182), h: 1.42 };
+const SOL = B(.80, .50, -.36).normalize(), COLOR_SOL = [7.5, 5.2, 3.15];
+// Las lámparas que cuelgan y la del escritorio: sitio e intensidad.
+const FOCOS = [[B(-1.05, -.35, 2.2), 4.8], [B(1.12, -.45, 2.28), 4.8], [B(-1.24, .3, 1.24), 1.6]];
 
 /* ---------- la hora ---------- */
 // [hora, cielo, sol, lámparas]. Entre una y otra la luz cambia poco a poco.
 const HORAS = [
-  [0, [.035, .045, .085], [0, 0, 0], 1.9],
-  [5.2, [.035, .045, .085], [0, 0, 0], 1.9],
-  [6.4, [.24, .28, .44], [.10, .045, .03], 1.1],
-  [7.6, [.72, .82, 1.04], [.62, .52, .46], .35],
-  [10, [1.3, 1.32, 1.38], [1.0, 1.12, 1.42], .12],
-  [14, [1.28, 1.28, 1.28], [1.15, 1.17, 1.28], .3],
+  [0, [.05, .07, .14], [0, 0, 0], 1.5],
+  [5.2, [.05, .07, .14], [0, 0, 0], 1.5],
+  [6.4, [.3, .36, .55], [.12, .05, .03], 1.05],
+  [7.6, [.8, .88, 1.05], [.55, .5, .5], .6],
+  [10, [1.35, 1.35, 1.38], [.8, .95, 1.25], .4],
+  [14, [1.3, 1.3, 1.3], [.95, 1.05, 1.25], .5],
   [16.4, [1, 1, 1], [1, 1, 1], 1],
-  [17.8, [.66, .5, .56], [1.05, .58, .3], 1.15],
-  [18.8, [.15, .16, .36], [.14, .04, .015], 1.5],
-  [20, [.035, .045, .085], [0, 0, 0], 1.9],
-  [24, [.035, .045, .085], [0, 0, 0], 1.9],
+  [17.8, [.62, .55, .66], [.9, .55, .32], 1.15],
+  [18.8, [.2, .22, .44], [.1, .03, .012], 1.35],
+  [20, [.05, .07, .14], [0, 0, 0], 1.5],
+  [24, [.05, .07, .14], [0, 0, 0], 1.5],
 ];
-const LUCES = ['cielo', 'sol', 'lampara'];
 function luzDe(fecha) {
   const h = fecha.getHours() + fecha.getMinutes() / 60, i = HORAS.findIndex(x => x[0] > h), [a, b] = [HORAS[i - 1], HORAS[i]], t = (h - a[0]) / (b[0] - a[0]);
-  const m = (x, y) => x + (y - x) * t, lampara = m(a[3], b[3]);
-  return { cielo: a[1].map((x, k) => m(x, b[1][k])), sol: a[2].map((x, k) => m(x, b[2][k])), lampara: [lampara, lampara, lampara] };
+  const m = (x, y) => x + (y - x) * t, l = m(a[3], b[3]);
+  return { cielo: a[1].map((x, k) => m(x, b[1][k])), sol: a[2].map((x, k) => m(x, b[2][k])), lampara: [l, l, l] };
 }
-const PLANO = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-// Suma las tres luces y las pasa por la misma curva de color con la que se calculó el cuarto.
-const SUMA = `varying vec2 v; uniform sampler2D cielo, sol, lampara, color; uniform vec3 kc, ks, kl;
-  vec3 lin(sampler2D t){ return pow(texture2D(t, v).rgb, vec3(2.2)); }
+
+/* ---------- pinturas (shaders) ---------- */
+const TONO = `uniform sampler2D color;
   vec3 corte(vec3 p, float b){ return texture2D(color, vec2((b * 32. + p.r * 31. + .5) / 1024., (p.g * 31. + .5) / 32.)).rgb; }
+  vec3 tono(vec3 x){ vec3 p = clamp((log2(max(x, 0.) + 1. / 1024.) + 10.) / 16., 0., 1.); float b = p.b * 31., i = min(floor(b), 30.); return mix(corte(p, i), corte(p, i + 1.), b - i); }`;
+const SOMBRA = `uniform sampler2D fija, viva; uniform mat4 aSol; uniform vec2 paso;
+  float tapa(sampler2D m, vec3 s, float e){ float r = 0.; for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) r += step(s.z - e, texture2D(m, s.xy + vec2(i, j) * paso * 1.3).r); return r / 9.; }`;
+const PLANO = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+/* El cuarto: cada punto toma el color que tenía visto desde la entrada. */
+const V_CUARTO = 'uniform mat4 vista; varying vec4 q; varying vec3 w; varying vec2 v; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; v = uv; q = vista * p; gl_Position = projectionMatrix * viewMatrix * p; }';
+const F_CUARTO = `varying vec4 q; varying vec3 w; varying vec2 v; uniform sampler2D base, sol, mascara, mapa; uniform vec4 recorte; uniform vec3 tinte; uniform float escala, conSol; ${TONO} ${SOMBRA}
   void main(){
-    vec3 x = lin(cielo) * kc + lin(sol) * ks + lin(lampara) * kl;
-    vec3 p = clamp((log2(x + 1. / 1024.) + 10.) / 16., 0., 1.);
-    float b = p.b * 31., i = min(floor(b), 30.);
-    gl_FragColor = vec4(mix(corte(p, i), corte(p, i + 1.), b - i), 1.);
+    vec2 u = (q.xy / q.w * .5 + .5 - recorte.xy) / recorte.zw;
+    #ifdef MASCARA
+      if (texture2D(mascara, u).r < .5) discard;
+    #endif
+    vec3 x = pow(texture2D(base, u).rgb, vec3(2.2)) * escala;
+    if (conSol > 0.) { vec4 s = aSol * vec4(w, 1.); x += pow(texture2D(sol, u).rgb, vec3(2.2)) * escala * mix(.18, 1., tapa(viva, s.xyz * .5 + .5, .004)); }
+    #ifdef MAPA
+      x *= pow(texture2D(mapa, v).rgb, vec3(2.2)) * tinte * .94;
+    #endif
+    gl_FragColor = vec4(tono(x), 1.);
   }`;
+/* Los darumas: pintura con laca, alumbrada por lo que se midió en ese lugar del cuarto. */
+const V_DARUMA = `attribute vec4 rr, gg, bb; varying vec3 n, w; varying vec2 v; varying vec4 r4, g4, b4; varying float alto;
+  void main(){ mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = m * instanceMatrix;
+    #endif
+    vec4 p = m * vec4(position, 1.); w = p.xyz; n = normalize(mat3(m) * normal); v = uv; r4 = rr; g4 = gg; b4 = bb; alto = position.y + ${CM.toFixed(2)}; gl_Position = projectionMatrix * viewMatrix * p; }`;
+const F_DARUMA = `varying vec3 n, w; varying vec2 v; varying vec4 r4, g4, b4; varying float alto; uniform sampler2D mapa, ambiente; uniform vec3 aLuz, kSol, kLam, focos[3]; uniform float fuerza[3], rango, conSol; ${TONO} ${SOMBRA}
+  vec3 mira(vec3 d, float l){ vec3 c = textureLod(ambiente, vec2(atan(d.x, -d.z) / 6.28318 + .5, asin(clamp(d.y, -1., 1.)) / 3.14159 + .5), l).rgb; return c * c * rango; }
+  void main(){
+    vec3 N = normalize(n), V = normalize(cameraPosition - w), a = pow(texture2D(mapa, v).rgb, vec3(2.2));
+    float oro = smoothstep(.42, .28, a.b / (a.r + .001)) * smoothstep(.22, .36, a.g / (a.r + .001)) * smoothstep(.12, .3, a.r);
+    vec4 k = vec4(1., N); vec3 e = max(vec3(dot(r4, k), dot(g4, k), dot(b4, k)), 0.) * mix(.55, 1., smoothstep(0., .3, alto));
+    for (int i = 0; i < 3; i++) { vec3 d = focos[i] - w; float l2 = dot(d, d); d /= sqrt(l2); e += kLam * vec3(1., .72, .44) * min(6., fuerza[i] / l2) * max(0., dot(N, d)) * smoothstep(.5, .8, d.y); }
+    float s = 0.;
+    if (conSol > 0.) { vec4 z = aSol * vec4(w + N * .012, 1.); vec3 c = z.xyz * .5 + .5; s = tapa(fija, c, .003) * tapa(viva, c, .006); e += kSol * max(0., dot(N, aLuz)) * s; }
+    vec3 R = reflect(-V, N); float nv = max(0., dot(N, V)), f = .04 + .96 * pow(1. - nv, 5.);
+    vec3 laca = mira(R, 2.6), opaca = mira(R, 4.6), x = a * e / 3.14159 * mix(1., .45, oro);
+    x += a * opaca * oro * .75 + laca * f * .5 * mix(1., .4, oro) + opaca * f * .4;
+    if (s > 0.) { vec3 H = normalize(aLuz + V); float g = pow(max(0., dot(N, H)), 420.) * 6. + pow(max(0., dot(N, H)), 60.) * .22; x += kSol * g * s * .16 * max(0., dot(N, aLuz)); }
+    gl_FragColor = vec4(tono(x), 1.);
+  }`;
+const V_HONDO = `void main(){ mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = m * instanceMatrix;
+    #endif
+    gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.); }`;
 
 /**
- * Arma el estudio dentro de `caja`. `alEntrar(i)` avisa que la cámara llegó a la mesa i;
- * `alPintar(trazos)` avisa que cambió la tinta de los ojos; `alAcercar(si)`, que se está frente al Daruma.
+ * Arma el taller dentro de `caja`. Avisa con: `alTocar(cosa)`, `alPintar(id, trazos)`, `alAcercar(id | null)`, `alDesordenar(si)`, `alAvanzar(0 a 1)`.
  */
-export async function montar(caja, { alEntrar, alPintar, alAcercar, alAvanzar }) {
+export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar, alAvanzar }) {
   const lienzo = document.createElement('canvas'), letreros = document.createElement('div');
-  lienzo.setAttribute('aria-hidden', 'true');
-  letreros.className = 'letreros';
+  lienzo.setAttribute('aria-hidden', 'true'); letreros.className = 'letreros';
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
-  pintor.toneMapping = NoToneMapping;
-  const escena = new Scene(), camara = new PerspectiveCamera(76, 1, .05, 30), rayo = new Raycaster();
-  let raf = 0, viaje = null, tocando = false, W = 1, H = 1, visible = true, cerca = false;
+  pintor.toneMapping = NoToneMapping; pintor.autoClear = true; pintor.setClearColor('#0d0d0e');
+  const escena = new Scene(), camara = new PerspectiveCamera(62, 1, .05, 30), rayo = new Raycaster(), tex = new TextureLoader();
+  let raf = 0, viaje = null, W = 1, H = 1, visible = true, cerca = null, noMasSol = false;
   const giro = { x: 0, y: 0, tx: 0, ty: 0 };
 
   /* ---------- carga ---------- */
-  const glb = new GLTFLoader(), tex = new TextureLoader();
-  let van = 0, daruma, luz = luzDe(new Date()), cuando = Date.now();
-  const [fuerza, color] = await Promise.all([fetch(MODELOS + 'luz.json').then(r => r.json()), tex.loadAsync(MODELOS + 'color.png')]);
+  const traer = async u => { const r = await fetch(MODELOS + u); if (!r.ok) throw new Error('No está ' + u); return r; };
+  const [T, crudo, color] = await Promise.all([traer('taller.json').then(r => r.json()), traer('formas.bin').then(r => r.arrayBuffer()), tex.loadAsync(MODELOS + 'tono.png')]);
   color.generateMipmaps = false; color.minFilter = color.magFilter = LinearFilter;
-  const hoja = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: PLANO, fragmentShader: SUMA, depthTest: false, depthWrite: false,
-    uniforms: { cielo: {}, sol: {}, lampara: {}, color: { value: color }, kc: { value: new Vector3() }, ks: { value: new Vector3() }, kl: { value: new Vector3() } } }));
-  const mesaDeLuz = new Scene(), frente = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  mesaDeLuz.add(hoja);
-  const partes = {};
-  /** Baja las luces que pesan a esta hora (las débiles, en chico), las suma y guarda solo el resultado. */
+  const largo = new Uint32Array(crudo, 0, 1)[0], F = JSON.parse(new TextDecoder().decode(new Uint8Array(crudo, 4, largo))), TIPO = { u2: Uint16Array, u4: Uint32Array, f4: Float32Array };
+  const trozo = ([d, n, t]) => new TIPO[t](crudo, 4 + largo + d, n);
+  function forma(n) {
+    const f = F[n], g = new BufferGeometry(), p = trozo(f.p);
+    if (f.s) { const q = new Float32Array(p.length); for (let i = 0; i < p.length; i++) q[i] = p[i] / 65535 * f.s[i % 3] + f.a[i % 3]; g.setAttribute('position', new BufferAttribute(q, 3)); }
+    else { const q = new Float32Array(p); for (let i = 1; i < q.length; i += 3) q[i] -= CM; g.setAttribute('position', new BufferAttribute(q, 3)); g.setAttribute('normal', new BufferAttribute(trozo(f.n), 3)); g.setAttribute('uv', new BufferAttribute(trozo(f.u), 2)); }
+    g.setIndex(new BufferAttribute(trozo(f.i), 1));
+    return g;
+  }
+  const matriz = m => new Matrix4().set(...m.flat()).multiply(new Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1)); // de aquí a Blender
+  const VISTA = matriz(T.entrada), VISTA_CARA = matriz(T.cara);
+  const blanco = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), negro = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blanco.needsUpdate = negro.needsUpdate = true;
+
+  /* ---------- sombras del sol ---------- */
+  const LADO = 2048, camSol = new OrthographicCamera(-4.2, 4.2, 4.2, -4.2, .1, 16), centro = B(0, .2, 1.2);
+  camSol.position.copy(centro).addScaledVector(SOL, -8); camSol.lookAt(centro); camSol.updateMatrixWorld(); camSol.updateProjectionMatrix();
+  const aSol = new Matrix4().multiplyMatrices(camSol.projectionMatrix, camSol.matrixWorldInverse);
+  const mapaHondo = l => { const r = new WebGLRenderTarget(l, l, { depthTexture: new DepthTexture(l, l, UnsignedIntType), minFilter: NearestFilter, magFilter: NearestFilter }); r.depthTexture.minFilter = r.depthTexture.magFilter = NearestFilter; return r; };
+  const fija = mapaHondo(LADO), viva = mapaHondo(LADO), hondo = new ShaderMaterial({ vertexShader: V_HONDO, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', side: DoubleSide });
+  const comun = { color: { value: color }, fija: { value: fija.depthTexture }, viva: { value: viva.depthTexture }, aSol: { value: aSol }, paso: { value: new Vector2(1 / LADO, 1 / LADO) }, conSol: { value: 0 } };
+
+  /* ---------- la luz de cada capa ---------- */
+  const sumador = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: PLANO, depthTest: false, depthWrite: false,
+    uniforms: { a: { value: null }, b: { value: null }, c: { value: null }, ka: { value: new Vector3() }, kb: { value: new Vector3() }, kc: { value: new Vector3() }, e: { value: 1 }, raiz: { value: 1 / 2.2 } },
+    fragmentShader: 'varying vec2 v; uniform sampler2D a, b, c; uniform vec3 ka, kb, kc; uniform float e, raiz; vec3 l(sampler2D t){ return pow(texture2D(t, v).rgb, vec3(2.2)); } void main(){ gl_FragColor = vec4(pow(min((l(a) * ka + l(b) * kb + l(c) * kc) / e, 1.), vec3(raiz)), 1.); }' }));
+  sumador.frustumCulled = false;
+  const mesaDeLuz = new Scene(), nada = new OrthographicCamera(-1, 1, 1, -1, 0, 1); mesaDeLuz.add(sumador);
+  let luz = luzDe(new Date()), cuando = Date.now();
+  const fuerte = l => Math.max(...luz[l]) >= .2, haySol = () => Math.max(...luz.sol) > .02;
+  const foto = async (n, l) => { const c = !fuerte(l) && n !== 'papel' && n !== 'ambiente', baja = x => tex.loadAsync(`${MODELOS}${n}-${l}${x ? '-s' : ''}.jpg`), t = await baja(c).catch(() => baja(!c)); t.generateMipmaps = false; t.minFilter = LinearFilter; return t; };
+  function sumar(destino, partes, escala, raiz = 1 / 2.2) {
+    const u = sumador.material.uniforms;
+    ['a', 'b', 'c'].forEach((k, i) => { u[k].value = partes[i]?.[0] || negro; u['k' + k].value.set(...(partes[i]?.[1] || [0, 0, 0])); });
+    u.e.value = escala; u.raiz.value = raiz;
+    pintor.setRenderTarget(destino); pintor.render(mesaDeLuz, nada); pintor.setRenderTarget(null);
+  }
+  const ESCALA = 5, capas = {};
+  const hoja = (w, h, mas = {}) => new WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, ...mas });
   async function iluminar(n) {
-    const u = hoja.material.uniforms, k = LUCES.map(l => new Vector3(...luz[l]).multiplyScalar(fuerza[n][l]));
-    const ts = await Promise.all(LUCES.map(async l => {
-      // La luz que casi no se nota baja en pequeño. Sin conexión sirve la que ya esté guardada.
-      const chica = Math.max(...luz[l]) < .2, baja = c => tex.loadAsync(`${MODELOS}${n}-${l}${c ? '-s' : ''}.jpg`), t = await baja(chica).catch(() => baja(!chica));
-      t.flipY = false; t.generateMipmaps = false; t.minFilter = LinearFilter;
-      return t;
-    }));
-    LUCES.forEach((l, i) => { u[l].value = ts[i]; });
-    u.kc.value = k[0]; u.ks.value = k[1]; u.kl.value = k[2];
-    const p = partes[n], lado = Math.max(...ts.map(t => t.image.width));
-    p.hoja ??= new WebGLRenderTarget(lado, lado, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: n === 'piso' || n === 'revista' || n === 'expo' ? 4 : 2 });
-    pintor.setRenderTarget(p.hoja); pintor.render(mesaDeLuz, frente); pintor.setRenderTarget(null);
-    p.mat.uniforms.map.value = p.hoja.texture;
-    ts.forEach(t => t.dispose());
+    const k = T.capas[n].k, por = l => luz[l].map(x => x * k[l]), c = capas[n], [cie, lam, sol] = await Promise.all([foto(n, 'cielo'), foto(n, 'lampara'), haySol() ? foto(n, 'sol') : null]);
+    const w = Math.max(cie.image.width, lam.image.width), h = Math.max(cie.image.height, lam.image.height), u = c.mat.uniforms;
+    c.base?.dispose(); c.sol?.dispose();
+    c.base = hoja(w, h); sumar(c.base, [[cie, por('cielo')], [lam, por('lampara')]], ESCALA); u.base.value = c.base.texture;
+    if (sol) { c.sol = hoja(sol.image.width, sol.image.height); sumar(c.sol, [[sol, por('sol')]], ESCALA); u.sol.value = c.sol.texture; } else { c.sol = null; u.sol.value = negro; }
+    for (const t of [cie, lam, sol]) t?.dispose();
   }
-  await Promise.all(PARTES.map(async n => {
-    const g = await glb.loadAsync(`${MODELOS}${n}.glb`);
-    const mat = new ShaderMaterial({ uniforms: { map: {} }, vertexShader: PLANO, fragmentShader: 'varying vec2 v; uniform sampler2D map; void main(){ gl_FragColor = texture2D(map, v); }', side: n === 'cosas' || n === 'fondo' ? DoubleSide : 0 });
-    g.scene.traverse(o => { if (o.isMesh) { o.material = mat; if (n === 'daruma') daruma = o; } });
-    partes[n] = { mat };
+  const material = (n, vista, mas = {}, defs = {}) => new ShaderMaterial({ vertexShader: V_CUARTO, fragmentShader: F_CUARTO, side: DoubleSide, defines: defs,
+    uniforms: { ...comun, vista: { value: vista }, recorte: { value: new Vector4(...T.capas[n].r) }, base: { value: negro }, sol: { value: negro }, escala: { value: ESCALA }, tinte: { value: new Vector3(1, 1, 1) }, ...mas } });
+  const quietos = [];
+  let van = 0; const TOTAL = 6, paso = () => alAvanzar(Math.min(1, ++van / TOTAL));
+  const tareas = [['capa0', VISTA], ['capa1', VISTA], ['capa2', VISTA], ['cara', VISTA_CARA]].map(async ([n, vista]) => {
+    const conMascara = n === 'capa1' || n === 'capa2', mascara = conMascara && await tex.loadAsync(MODELOS + n + '-m.png');
+    capas[n] = { mat: material(n, vista, mascara ? { mascara: { value: mascara } } : {}, mascara ? { MASCARA: 1 } : {}) };
     await iluminar(n);
-    escena.add(g.scene);
-    alAvanzar(++van / PARTES.length);
-  }));
-  /** Si pasó un rato, la luz se pone al día. */
-  async function ponerHora() {
-    if (Date.now() - cuando < 15 * 60e3) return;
-    cuando = Date.now(); luz = luzDe(new Date());
-    for (const n of PARTES) await iluminar(n).catch(() => {});
-    despertar();
-  }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) ponerHora(); });
-  escena.updateMatrixWorld(true);
-  caja.append(lienzo, letreros);
-  // Zonas invisibles para tocar cada mesa con el dedo.
-  const mesas = PUESTOS.map((p, i) => {
-    const bulto = new Mesh(new BoxGeometry(1.1, 1.1, 2.1)), boton = document.createElement('button');
-    bulto.position.copy(p.centro).setY(.6); bulto.updateMatrixWorld();
-    boton.type = 'button'; boton.onclick = () => ir(i);
-    letreros.append(boton);
-    return { ...p, bulto, boton };
+    const m = new Mesh(forma(n === 'cara' ? 'capa3' : n), capas[n].mat); m.frustumCulled = false; escena.add(m); quietos.push(m); paso();
   });
+  capas.papel = { mat: material('papel', VISTA, {}, { MAPA: 1 }) };
+  const ambiente = hoja(1024, 512, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, wrapS: RepeatWrapping }), RANGO = 12;
+  async function reflejos() {
+    const [a, b, c] = await Promise.all(['cielo', 'lampara', 'sol'].map(l => foto('ambiente', l))), k = T.capas.ambiente.k;
+    sumar(ambiente, [[a, luz.cielo.map(x => x * k.cielo)], [b, luz.lampara.map(x => x * k.lampara)], [c, luz.sol.map(x => x * k.sol)]], RANGO, .5);
+    for (const t of [a, b, c]) t.dispose();
+  }
+  await Promise.all([...tareas, iluminar('papel').then(paso), reflejos().then(paso)]);
+  comun.conSol.value = haySol() ? 1 : 0;
+  const hondos = new Scene(); for (const m of quietos) { const x = new Mesh(m.geometry, hondo); x.frustumCulled = false; hondos.add(x); }
+  pintor.setRenderTarget(fija); pintor.render(hondos, camSol); pintor.setRenderTarget(viva); pintor.clear(); pintor.setRenderTarget(null);
+
+  /* ---------- los darumas ---------- */
+  const GEO = { g: forma('dg'), m: forma('dm'), p: forma('dp') };
+  const uDaruma = { ...comun, ambiente: { value: ambiente.texture }, rango: { value: RANGO }, aLuz: { value: SOL.clone().negate() }, kSol: { value: new Vector3() }, kLam: { value: new Vector3() }, focos: { value: FOCOS.map(f => f[0]) }, fuerza: { value: FOCOS.map(f => f[1]) } };
+  const sondas = T.sondas.map(s => ({ p: B(...s.p), c: s.c }));
+  const coef = new Float32Array(12);
+  /** La luz que llega a un punto del cuarto, desde todos lados. */
+  function luzEn(p) {
+    let suma = 0; coef.fill(0);
+    for (const s of sondas) { const w = 1 / (s.p.distanceToSquared(p) + .06) ** 2; suma += w; for (const l of ['cielo', 'sol', 'lampara']) for (let c = 0; c < 3; c++) for (let i = 0; i < 4; i++) coef[c * 4 + i] += w * luz[l][c] * s.c[l][c][i]; }
+    for (let i = 0; i < 12; i++) coef[i] /= suma;
+    return coef;
+  }
+  const grupos = new Map(), KANJI = 'abcdefgh', pinturas = new Map();
+  const pintura = (k, tam) => { const n = `d-${KANJI[k % 8]}-${tam === 'g' ? '0' : tam === 'm' ? '2m' : '2'}.jpg`; if (!pinturas.has(n)) { const t = tex.load(MODELOS + n, () => despertar()); t.anisotropy = 4; t.flipY = true; pinturas.set(n, t); } return pinturas.get(n); };
+  function grupo(tam, k, cabe) {
+    const n = tam + k; let g = grupos.get(n);
+    if (g && g.malla.instanceMatrix.count >= cabe) return g;
+    const cap = Math.max(8, Math.ceil(cabe * 1.5)), geo = GEO[tam].clone(), at = {};
+    for (const a of ['rr', 'gg', 'bb']) { at[a] = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); at[a].setUsage(DynamicDrawUsage); geo.setAttribute(a, at[a]); }
+    const malla = new InstancedMesh(geo, g?.malla.material || new ShaderMaterial({ vertexShader: V_DARUMA, fragmentShader: F_DARUMA, uniforms: { ...uDaruma, mapa: { value: pintura(k, tam) } } }), cap);
+    malla.frustumCulled = false; malla.count = 0; malla.instanceMatrix.setUsage(DynamicDrawUsage);
+    const eco = new InstancedMesh(GEO[tam === 'g' ? 'm' : tam], hondo, cap); eco.instanceMatrix = malla.instanceMatrix; eco.frustumCulled = false; eco.count = 0;
+    if (g) { escena.remove(g.malla); vivos.remove(g.eco); g.malla.dispose(); }
+    g = { malla, eco, at, lista: [] }; escena.add(malla); vivos.add(eco); grupos.set(n, g);
+    return g;
+  }
+  const vivos = new Scene();
+  // La sombra suave donde cada uno se apoya.
+  const mancha = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(.35, 'rgba(0,0,0,.55)'); r.addColorStop(.7, 'rgba(0,0,0,.16)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new CanvasTexture(c); })();
+  let manchas = null;
+  const plano = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+  /* ---------- el peso ---------- */
+  const mundo = new World({ gravity: new Vec3(0, -9.8, 0) });
+  mundo.broadphase = new SAPBroadphase(mundo); mundo.allowSleep = true; mundo.solver.iterations = 10;
+  mundo.defaultContactMaterial.friction = .5; mundo.defaultContactMaterial.restitution = .18; mundo.defaultContactMaterial.contactEquationStiffness = 5e6;
+  const suelo = new Body({ mass: 0 });
+  /** Una caja fija, con las medidas de Blender: centro, ancho, fondo, alto y giro. */
+  const fijo = (x, y, z, w, d, h, rz = 0) => suelo.addShape(new Box(new Vec3(w / 2, h / 2, d / 2)), new Vec3(x, z, -y), new Giro().setFromEuler(0, rz, 0));
+  fijo(0, 0, -.5, 9, 14, 1); fijo(0, 0, 4.05, 9, 14, 1); fijo(0, FONDO + .5, 2, 9, 1, 6); fijo(-DERECHA - .5, 0, 2, 1, 14, 6); fijo(DERECHA + .5, 0, 2, 1, 14, 6);
+  // Una pared que no se ve, para que ninguno se salga por la entrada. No cuenta para el dedo.
+  const puerta = new Body({ mass: 0 }); puerta.addShape(new Box(new Vec3(4.5, 3, .5)), new Vec3(0, 2, 3.5)); mundo.addBody(puerta);
+  for (const [x, y, rz] of [[-1.13, -.28, .03], [1.16, -.34, -.045]]) { fijo(x, y, .724, .92, 2.05, .042, rz); for (const s of [-1, 1]) fijo(x - Math.sin(rz) * s * .82, y + s * .82, .35, .74, .06, .7, rz); }
+  fijo(.08, 1.632, .09, 1.62, 1.14, .182);
+  for (const z of [.12, .52, .92, 1.36, 1.8, 2.2]) fijo(1.47, 2.25, z, 1.04, .34, .03);
+  fijo(1.47, 2.3, .3, 1, .28, .33); fijo(1.32, 2.3, .7, .68, .28, .33); fijo(1.24, 2.33, 1.07, .54, .2, .27); fijo(1.72, 2.33, 1.51, .46, .2, .27); fijo(1.65, 2.25, 2.26, .42, .32, .1);
+  for (const z of [.28, .58, .88, 1.18, 1.48, 1.78, 2.08]) { fijo(DERECHA - .155, .535, z, .3, 2.97, .026); fijo(DERECHA - .31, .535, z + .02, .012, 2.97, .03); }
+  for (const [y0, y1, z] of [[1.45, 1.95, .293], [-.92, -.62, .893], [1.5, 1.98, 1.193], [1.38, 1.95, 1.793], [1.55, 1.9, .593], [1.6, 1.9, 1.493]]) fijo(DERECHA - .14, (y0 + y1) / 2, z + .12, .22, y1 - y0, .24);
+  fijo(DERECHA - .16, -.72, 2.17, .2, .2, .17); fijo(-.99, 2.05, .4, .5, .44, .82); fijo(-2.67, -.5, .5, .26, 4.2, .1); fijo(.62, -1.05, .245, .3, .3, .49);
+  fijo(-1.43, -.17, .83, .22, .28, .165); fijo(-1.42, -1, .775, .22, .28, .06); fijo(1.45, .07, .82, .22, .28, .15); fijo(1.11, -.36, .82, .5, .36, .15, .06); fijo(.85, -.83, .83, .15, .15, .17); fijo(-.9, -.7, .82, .09, .09, .15); fijo(-1.35, -.7, .8, .16, .22, .1);
+  suelo.addShape(new Sphere(.44 * VIEJO.h), new Vec3(0, VIEJO.p.y + .56 * VIEJO.h, VIEJO.p.z)); suelo.addShape(new Sphere(.3 * VIEJO.h), new Vec3(0, VIEJO.p.y + .3 * VIEJO.h, VIEJO.p.z));
+  mundo.addBody(suelo);
+  const todos = new Map(); let lista = [];
+  function cuerpo(tam, h) {
+    const b = new Body({ mass: PESO[tam] * (h / ALTO[tam]) ** 3, linearDamping: .2, angularDamping: .5, sleepSpeedLimit: .2, sleepTimeLimit: .45 });
+    b.addShape(new Sphere(.425 * h), new Vec3(0, (.565 - CM) * h, 0)); b.addShape(new Sphere(.32 * h), new Vec3(0, (.36 - CM) * h, 0));
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.addShape(new Sphere(.05 * h), new Vec3(x * .13 * h, (.05 - CM) * h, z * .13 * h));
+    return b;
+  }
+  const arriba = new Vec3(0, 1, 0), uu = new Vec3();
+  // Si uno queda atorado contra una orilla, el peso de la base lo termina de levantar.
+  mundo.addEventListener('preStep', () => { for (const d of lista) { const b = d.b; if (b.sleepState === Body.SLEEPING) continue; b.quaternion.vmult(arriba, uu); if (uu.y < .985) { b.angularVelocity.x -= uu.z * .11; b.angularVelocity.z += uu.x * .11; if (b.sleepState && uu.y < .95) b.wakeUp(); } } });
+  function aCasa(d) { d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.position.set(d.casa.x, d.casa.y + CM * d.h + .001, d.casa.z); d.b.quaternion.setFromEuler(0, d.vuelta, 0); d.b.sleep(); }
+
+  /* ---------- en qué sitio va cada uno ---------- */
+  const S = T.sitios, sitio = (x, y, z, r = 0) => ({ p: B(x, y, z), r });
+  // Los proyectos: sobre las mesas, en el piso del centro y luego alrededor.
+  const MESAS = [sitio(-1.155, .54, .745, .31), sitio(1.216, .458, .745, -.345), sitio(.2, -.02, 0, -.12), sitio(.62, -1.05, .491, -.2), sitio(1.95, .95, 0, -.6), sitio(-2.15, -.55, 0, .75), sitio(1.95, -.2, 0, -.7), sitio(-2.1, -1.4, 0, .8)];
+  const REPISA = [sitio(1.2, 2.23, 2.215, 0), sitio(2.555, 1.75, 2.093, -.9), sitio(2.555, 1.25, 2.093, -.95), sitio(2.555, .75, 2.093, -1), sitio(2.555, .25, 2.093, -1.1), sitio(-2.1, 1.75, 0, .4), sitio(-1.75, -2, 0, .6), sitio(1.85, 1.7, 0, -.5)];
+  // Los pequeños invaden el cuarto: piso, mesas, tarima, ventana. Cuando ya no caben, siguen en las repisas.
+  let semilla = 41; const azar = (a, b) => { semilla = semilla * 16807 % 2147483647; return a + (b - a) * semilla / 2147483647; };
+  const enMesa = ([cx, cy, rz], x, y) => [cx + x * Math.cos(rz) - y * Math.sin(rz), cy + x * Math.sin(rz) + y * Math.cos(rz)], M1 = [-1.13, -.28, .03], M2 = [1.16, -.34, -.045];
+  // Lo que ya ocupa sitio: x, y y radio.
+  const OCUPA = { piso: [[-.55, .62, .13], [-.36, .55, .11], [.62, -1.05, .24], [.2, -.02, .3], [-.22, -.75, .2], [-2.12, .95, .3], [-1.05, .95, .2], ...[.54, -1.1].flatMap(y => [-1.5, -1.3, -1.1, -.9, -.75].map(x => [x, y, .1])), ...[.48, -1.16].flatMap(y => [.78, .95, 1.15, 1.35, 1.54].map(x => [x, y, .1])), [1.35, 1.75, .2]],
+    m1: [[-.3, .12, .19], [-.31, -.72, .19], [.27, .33, .08], [-.12, .38, .08], [.24, -.42, .1], [-.22, -.42, .17], [.31, .12, .1], [-.34, .62, .14], [.02, -.9, .08], [.02, -.68, .1], [0, .82, .29]],
+    m2: [[-.2, .06, .21], [.1, .06, .21], [-.2, -.12, .2], [.1, -.12, .2], [-.29, -.5, .15], [.29, .42, .19], [-.33, .36, .08], [.27, -.72, .1], [0, -.72, .17], [.33, -.04, .12], [.02, .8, .29]] };
+  const LIBRES = [], puestos = { piso: [], m1: [], m2: [] };
+  function siembra(donde, n, x0, x1, y0, y1) {
+    for (let i = 0, k = 0; i < n * 40 && k < n; i++) {
+      const x = azar(x0, x1), y = azar(y0, y1);
+      if (OCUPA[donde].some(o => Math.hypot(x - o[0], y - o[1]) < o[2] + .055) || puestos[donde].some(o => Math.hypot(x - o[0], y - o[1]) < .142)) continue;
+      puestos[donde].push([x, y]); k++;
+      const [a, b, z] = donde === 'piso' ? [x, y, 0] : [...enMesa(donde === 'm1' ? M1 : M2, x, y), .746];
+      LIBRES.push(sitio(a, b, z, Math.atan2(-a, b + 4.35) * .75 + azar(-.45, .45)));
+    }
+  }
+  const fijos = l => l.forEach(q => LIBRES.push(sitio(...q)));
+  siembra('piso', 5, -.62, .72, -.7, 1); siembra('m1', 2, .0, .38, -.9, .9); siembra('m2', 2, -.38, .1, -.9, .9); fijos([[-.42, 1.18, .182, .3], [.42, 1.12, .182, -.2], [-2.65, 1.05, .55, .9]]);
+  siembra('piso', 7, -.7, .75, -1.35, 1); siembra('m1', 3, -.38, .38, -.92, .92); siembra('m2', 3, -.38, .38, -.92, .92); fijos([[-2.65, .5, .55, 1.1], [1.1, 2.17, 1.815, .05], [1.3, 2.17, 1.815, -.25], [.6, 1.62, .182, -.4]]);
+  siembra('piso', 14, -.75, .8, -1.7, 1); siembra('m1', 4, -.38, .38, -.92, .92); siembra('m2', 4, -.38, .38, -.92, .92); fijos([[-2.65, -.15, .55, 1.2], [-.64, 1.62, .182, .4], [1.5, 2.17, 1.815, -.5], [1.77, 2.17, .535, -.4], [1.61, 2.17, .935, -.1], [1.35, 2.17, 1.375, 0], [-2.65, -.7, .55, 1.2]]);
+  siembra('piso', 34, -1.6, 1.75, -1.9, 1); siembra('piso', 26, -2.35, 2.2, -2.1, 1.5);
+  const LLENO_REPISA = [[1.4, 2.02, .293], [-.96, -.56, .893], [1.45, 2.02, 1.193], [1.33, 2.02, 1.793], [1.5, 2.02, .593], [1.55, 2.02, 1.493]];
+  for (const fila of [2.53, 2.665]) for (const z of [1.193, .893, 1.493, .593, 1.793, .293]) for (let y = -.86, i = 0; y < 1.98; y += .149, i++) if (!LLENO_REPISA.some(l => l[2] === z && y > l[0] - .05 && y < l[1] + .05)) LIBRES.push(sitio(fila, y, z, -1.25 + (i * 37 % 9 - 4) * .06));
+  siembra('piso', 90, -2.4, 2.35, -2.5, 1.9);
+  const MEDIANOS = [[-.61, 1.3, .182, .35], [.73, 1.3, .182, -.4], [1.81, 2.23, 1.815, -.4], [-1.05, .95, 0, .4], [2.58, -.3, 2.093, -1.1], [-1.05, -1.9, 0, .4], [.95, -1.75, 0, -.35], [1.35, 1.75, 0, -.2], [-1.6, 1.2, 0, .5], [2.05, .4, 0, -.8], [-2.2, .1, 0, .9], [2.05, -.75, 0, -.8], [-2.2, -1.05, 0, .9], [1.7, -1.75, 0, -.6], [-1.7, -1.9, 0, .6]].map(s => sitio(...s));
+
+  /* ---------- poner, quitar, acomodar ---------- */
+  const nombres = new Map(), cercanos = new Map();
+  /** Los sitios alrededor de un proyecto, del más cercano al más lejano. */
+  function cercaDe(i) { if (i == null) return []; if (!cercanos.has(i)) { const p = MESAS[i].p; cercanos.set(i, LIBRES.filter(l => l.p.distanceTo(p) < .95).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p))); } return cercanos.get(i); }
+  /** `quienes`: { grandes: [{ id, nombre, trazos, kanji, terminado }], hechos: [{ id, tam, kanji, proyecto }], viejo: trazos }. Los nuevos caen en su sitio. */
+  function poner({ grandes, hechos, viejo }, nuevo) {
+    const quiero = new Map(), usados = new Set(), toma = (l, chico) => { for (const s of l) if (!usados.has(s)) { usados.add(s); return s; } return null; };
+    let ia = 0, it = 0; const lugar = new Map();
+    for (const g of grandes) { const i = g.terminado ? it++ : ia++, s = (g.terminado ? REPISA : MESAS)[i]; if (!s) continue; if (!g.terminado) lugar.set(g.id, i); quiero.set(g.id, { ...g, tam: 'g', h: g.terminado ? .42 : ALTO.g, s }); }
+    let apilados = 0;
+    for (const x of hechos) {
+      const h = ALTO[x.tam] * (.96 + (x.id.charCodeAt(x.id.length - 1) % 9) / 100), suyos = cercaDe(lugar.get(x.proyecto));
+      let s = x.tam === 'p' ? toma(suyos) || toma(LIBRES) : toma(MEDIANOS);
+      if (!s) { const b = LIBRES[LIBRES.length - 1 - apilados % 100]; s = { p: b.p.clone().setY(.13 * (1 + Math.floor(apilados / 100))), r: b.r }; apilados++; }
+      quiero.set(x.id, { ...x, h, s });
+    }
+    for (const [id, d] of todos) if (!quiero.has(id) && !d.seVa) sacar(d);
+    for (const [id, q] of quiero) {
+      let d = todos.get(id);
+      if (d && d.tam !== q.tam) { sacar(d); d = null; }
+      const nace = !d;
+      if (!d) { d = { id, tam: q.tam, h: q.h, b: cuerpo(q.tam, q.h), crece: 1 }; mundo.addBody(d.b); todos.set(id, d); if (q.tam === 'g') d.ojos = ojosNuevos(); }
+      d.kanji = q.kanji || 0; d.nombre = q.nombre; d.titulo = q.titulo; d.terminado = q.terminado;
+      if (nace || !d.casa.equals(q.s.p)) {
+        const salta = !nace && !quieto; d.casa = q.s.p; d.vuelta = q.s.r; aCasa(d);
+        if ((id === nuevo || salta) && !quieto) { d.b.position.y += .55; d.crece = nace ? .02 : 1; d.b.wakeUp(); d.b.angularVelocity.set(Math.random() * 5 - 2.5, 0, Math.random() * 5 - 2.5); }
+      }
+      if (d.ojos && trazo?.d !== d) pintarOjos(d.ojos, q.trazos || []);
+    }
+    if (trazo?.d !== elViejo) pintarOjos(elViejo.ojos, viejo || []);
+    lista = [...todos.values()];
+    for (const [id, b] of nombres) if (!todos.has(id) || todos.get(id).terminado) { b.remove(); nombres.delete(id); }
+    for (const d of lista) if (d.tam === 'g' && !d.terminado) { let b = nombres.get(d.id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span')); b.onclick = () => acercar(todos.get(d.id)); letreros.append(b); nombres.set(d.id, b); } b.firstChild.textContent = d.nombre; }
+    repartir(); acomodarTodos(true); despertar();
+    if (todos.has(nuevo) && !viaje) presentar(todos.get(nuevo));
+  }
+  /** Al nacer uno, la vista se gira hacia él y por un momento dice qué es. */
+  let recien = null;
+  function presentar(d) {
+    if (d.tam === 'g') return;
+    const yaw = Math.atan2(d.casa.x - ENTRADA.x, ENTRADA.z - d.casa.z), medio = Math.atan(Math.tan(camara.fov * Math.PI / 360) * camara.aspect);
+    giro.tx = Math.abs(yaw) > medio * .72 ? acotar((yaw - Math.sign(yaw) * medio * .25) / maxYaw, -1, 1) : 0; giro.ty = 0;
+    recien?.b.remove(); const b = document.createElement('span'); b.className = 'recien'; b.textContent = d.titulo; letreros.append(b); recien = { d, b };
+    setTimeout(() => { if (recien?.b === b) recien = null; b.remove(); }, 5000);
+  }
+  function sacar(d) { mundo.removeBody(d.b); todos.delete(d.id); lista = lista.filter(x => x !== d); if (d.ojos) for (const o of d.ojos.ojos) { escena.remove(o.disco); o.t.dispose(); } }
+  /** Reparte a cada uno en el grupo de su tamaño y su kanji. */
+  function repartir() {
+    for (const g of grupos.values()) g.lista = [];
+    const cuenta = new Map(); for (const d of lista) { const k = d.tam + d.kanji; cuenta.set(k, (cuenta.get(k) || 0) + 1); }
+    for (const [k, n] of cuenta) grupo(k[0], +k.slice(1), n).lista = [];
+    for (const d of lista) { d.g = grupos.get(d.tam + d.kanji); d.n = d.g.lista.push(d) - 1; }
+    for (const g of grupos.values()) g.malla.count = g.eco.count = g.lista.length;
+    if (!manchas || manchas.instanceMatrix.count < lista.length) { if (manchas) escena.remove(manchas); manchas = new InstancedMesh(plano, new MeshBasicMaterial({ map: mancha, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(40, lista.length * 2)); manchas.frustumCulled = false; manchas.renderOrder = 1; escena.add(manchas); }
+    manchas.count = lista.length;
+  }
+  const m4 = new Matrix4(), pV = new Vector3(), qV = new Quaternion(), eV = new Vector3(), qP = new Quaternion(), desde = new Vec3(), hasta = new Vec3();
+  const golpe = { hit: null };
+  /** Qué hay debajo de un punto. */
+  function piso(x, y, z) { desde.set(x, y, z); hasta.set(x, y - 3.2, z); let alto = 0, d = Infinity; mundo.raycastAll(desde, hasta, { skipBackfaces: true }, r => { if (r.body === suelo && r.distance < d) { d = r.distance; alto = r.hitPointWorld.y; } }); return alto; }
+  function acomodarTodos(todo) {
+    lista.forEach((d, i) => {
+      if (!todo && d.b.sleepState === Body.SLEEPING && d.puesto && d.crece === 1) return;
+      d.puesto = d.b.sleepState === Body.SLEEPING;
+      const e = d.h * d.crece; pV.copy(d.b.position); qV.copy(d.b.quaternion); m4.compose(pV, qV, eV.setScalar(e));
+      d.g.malla.setMatrixAt(d.n, m4); d.g.malla.instanceMatrix.needsUpdate = true;
+      const c = luzEn(pV); d.g.at.rr.setXYZW(d.n, c[0], c[1], c[2], c[3]); d.g.at.gg.setXYZW(d.n, c[4], c[5], c[6], c[7]); d.g.at.bb.setXYZW(d.n, c[8], c[9], c[10], c[11]); d.g.at.rr.needsUpdate = d.g.at.gg.needsUpdate = d.g.at.bb.needsUpdate = true;
+      const y = piso(pV.x, pV.y, pV.z), lejos = Math.max(0, pV.y - CM * d.h - y), t = d.h * d.crece * (.82 + lejos * 1.4) * Math.max(0, 1 - lejos * 1.6);
+      manchas.setMatrixAt(i, m4.compose(pV.setY(y + .003), qP, eV.set(t, 1, t)));
+      if (d.ojos) ponerOjos(d.ojos, d.b.position, d.b.quaternion, e);
+    });
+    if (manchas) manchas.instanceMatrix.needsUpdate = true;
+    if (comun.conSol.value) { pintor.setRenderTarget(viva); pintor.clear(); pintor.render(vivos, camSol); pintor.setRenderTarget(null); }
+  }
 
   /* ---------- los ojos ---------- */
-  let trazos = [];
-  const ojos = OJOS.map(o => {
-    const hoja = document.createElement('canvas'); hoja.width = hoja.height = 256;
-    const t = new CanvasTexture(hoja); t.colorSpace = SRGBColorSpace;
-    const disco = new Mesh(new CircleGeometry(o.r, 40), new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
-    // El disco se apoya en la cara: se toca en tres puntos y toma su inclinación.
-    const toque = (dx, dy) => { rayo.set(new Vector3(o.x + dx, o.y + dy, 3), new Vector3(0, 0, -1)); return rayo.intersectObject(daruma)[0]?.point || new Vector3(o.x + dx, o.y + dy, -.4); };
-    const r = o.r * .9, a = toque(-r, -r / 2), b = toque(r, -r / 2), c = toque(0, r);
-    const n = b.sub(a).cross(c.sub(a)).normalize(), p = toque(0, 0);
-    disco.position.copy(p).addScaledVector(n, .012);
-    disco.lookAt(disco.position.clone().add(n));
-    disco.visible = false;
-    escena.add(disco); disco.updateMatrixWorld();
-    return { ...o, hoja, t, disco };
+  // Cada disco se apoya en la cara: se toca en tres puntos y toma su inclinación.
+  const molde = new Mesh(GEO.g, new MeshBasicMaterial({ side: DoubleSide })); molde.updateMatrixWorld();
+  const APOYO = OJOS.map(o => {
+    const toque = (dx, dy) => { rayo.set(new Vector3(o.x + dx, o.y + dy - CM, 3), new Vector3(0, 0, -1)); return rayo.intersectObject(molde)[0]?.point.clone() || new Vector3(o.x + dx, o.y + dy - CM, .4); };
+    const r = o.r * .9, a = toque(-r, -r / 2), n = toque(r, -r / 2).sub(a).cross(toque(0, r).sub(a)).normalize(), p = toque(0, 0).addScaledVector(n, .006);
+    return { p, q: new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n), r: o.r };
   });
-  function entintar(i, crece = 1) {
-    const { hoja, t, disco } = ojos[i], c = hoja.getContext('2d'), mios = trazos.filter(x => x.ojo === i);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 256, 256); c.translate(128, 128); c.scale(128, 128);
-    c.save(); c.beginPath(); c.arc(0, 0, LLENO + .02, 0, 7); c.clip();
-    c.fillStyle = c.strokeStyle = TINTA; c.lineCap = c.lineJoin = 'round';
+  function ojosNuevos() {
+    return { trazos: [], ojos: APOYO.map(a => {
+      const c = document.createElement('canvas'); c.width = c.height = 192; const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace;
+      const disco = new Mesh(new CircleGeometry(a.r, 36), new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); disco.renderOrder = 2; disco.visible = false; escena.add(disco);
+      return { hoja: c, t, disco };
+    }) };
+  }
+  function ponerOjos(o, p, q, e) { o.ojos.forEach((x, i) => { x.disco.position.copy(APOYO[i].p).multiplyScalar(e).applyQuaternion(q).add(p); x.disco.quaternion.copy(q).multiply(APOYO[i].q); x.disco.scale.setScalar(e); x.disco.updateMatrixWorld(); }); }
+  const elViejo = { id: 'daruma', tam: 'g', h: VIEJO.h, ojos: ojosNuevos(), b: { position: VIEJO.p.clone().setY(VIEJO.p.y + CM * VIEJO.h), quaternion: new Quaternion() }, vuelta: 0, fijo: true };
+  ponerOjos(elViejo.ojos, elViejo.b.position, elViejo.b.quaternion, VIEJO.h);
+  function entintar(o, i, crece = 1) {
+    const { hoja: h, t, disco } = o.ojos[i], c = h.getContext('2d'), mios = o.trazos.filter(x => x.ojo === i);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 192, 192); c.translate(96, 96); c.scale(96, 96);
+    c.save(); c.beginPath(); c.arc(0, 0, LLENO + .02, 0, 7); c.clip(); c.fillStyle = c.strokeStyle = TINTA; c.lineCap = c.lineJoin = 'round';
     mios.forEach((x, k) => {
-      const f = k === mios.length - 1 ? crece : 1;
-      c.beginPath();
-      if (x.puntos.length < 2) {
-        // Un toque suelta una gota que llena el ojo, con el borde un poco irregular de la tinta.
-        for (let q = 0; q <= 48; q++) { const g = q / 48 * Math.PI * 2, r = f * (LLENO - .03 + .013 * Math.sin(g * 3 + 1) + .009 * Math.sin(g * 7)); c.lineTo(Math.cos(g) * r, Math.sin(g) * r); }
-        c.fill();
-      } else { c.lineWidth = .36; x.puntos.forEach(([u, v]) => c.lineTo(u / 100, v / 100)); c.stroke(); }
+      const f = k === mios.length - 1 ? crece : 1; c.beginPath();
+      // Un toque suelta una gota que llena el ojo, con el borde un poco irregular de la tinta.
+      if (x.puntos.length < 2) { for (let q = 0; q <= 48; q++) { const g = q / 48 * Math.PI * 2, r = f * (LLENO - .03 + .013 * Math.sin(g * 3 + 1) + .009 * Math.sin(g * 7)); c.lineTo(Math.cos(g) * r, Math.sin(g) * r); } c.fill(); }
+      else { c.lineWidth = .36; x.puntos.forEach(([u, v]) => c.lineTo(u / 100, v / 100)); c.stroke(); }
     });
-    c.restore();
-    t.needsUpdate = true; disco.visible = mios.length > 0;
-    despertar();
+    c.restore(); t.needsUpdate = true; disco.visible = mios.length > 0; despertar();
   }
-  const ojoEn = e => {
-    apuntar(e);
-    for (let i = 0; i < ojos.length; i++) {
-      ojos[i].disco.visible = true;
-      const uv = rayo.intersectObject(ojos[i].disco)[0]?.uv;
-      ojos[i].disco.visible = trazos.some(x => x.ojo === i);
-      if (uv) return { i, p: [Math.round((uv.x * 2 - 1) * 100), Math.round((1 - uv.y * 2) * 100)] };
+  function pintarOjos(o, trazos) { if (JSON.stringify(trazos) === JSON.stringify(o.trazos)) return; o.trazos = structuredClone(trazos); o.ojos.forEach((_, i) => entintar(o, i)); }
+  function gota(o, i) {
+    if (quieto) return entintar(o, i);
+    const t0 = performance.now(), sigue = () => { const t = Math.min(1, (performance.now() - t0) / 450); entintar(o, i, .15 + .85 * (1 - (1 - t) ** 3)); if (t < 1) requestAnimationFrame(sigue); };
+    sigue();
+  }
+
+  /* ---------- los afiches ---------- */
+  const cuelga = new Map(), cinta = new DataTexture(new Uint8Array([214, 198, 158, 255]), 1, 1); cinta.needsUpdate = true;
+  const PAREDES = [...S.afiches.map((a, n) => ({ ...a, n })), { n: 24, f: 'p_atkins.jpg', w: .5, z: 2.88, y: 1.35, muro: 1 }, { n: 25, f: 'q_senal.jpg', w: .6, z: 2.86, y: .55, muro: 1 }, { n: 26, f: 'q_ventana.jpg', w: .5, z: 2.88, y: -.25, muro: 1 }];
+  const papel = (t, tinte = 1) => { const m = material('papel', VISTA, {}, { MAPA: 1 }); m.uniforms = { ...capas.papel.mat.uniforms, mapa: { value: t }, tinte: { value: new Vector3(tinte, tinte, tinte) } }; return m; };
+  const mCinta = papel(cinta), mMarco = papel(blanco, .012), mSombra = new MeshBasicMaterial({ map: mancha, transparent: true, depthWrite: false, opacity: .5 });
+  /** Cuelga las imágenes: `mios` es un Map de número a { src } o { vacio }. Las demás son las que ya venían. */
+  async function afiches(mios) {
+    for (const a of PAREDES) {
+      const mio = mios.get(a.n), clave = mio?.vacio ? 'vacio' : mio?.src || a.f, ya = cuelga.get(a.n);
+      if (ya?.clave === clave) continue;
+      if (ya) { escena.remove(...ya.cosas); ya.t?.dispose(); }
+      const c = { clave, cosas: [], a }; cuelga.set(a.n, c);
+      if (clave === 'vacio') { c.w = a.w; c.h = a.w * 1.3; ubicar(c); despertar(); continue; }
+      tex.loadAsync(mio?.src || new URL('afiches/' + a.f, import.meta.url).href).then(t => {
+        if (cuelga.get(a.n) !== c) return t.dispose();
+        const f = t.image.naturalHeight / t.image.naturalWidth, area = a.w * a.w * (mio ? 1.35 : f), w = mio ? Math.sqrt(area / f) : a.w, h = w * f;
+        c.t = t; t.anisotropy = 4; c.w = w; c.h = h; ubicar(c);
+        const pega = (geo, mat, dx, dy, dz, r = 0) => { const m = new Mesh(geo, mat); m.position.set(dx, dy, dz).applyQuaternion(c.q).add(c.p); m.quaternion.copy(c.q).multiply(new Quaternion().setFromEuler(new Euler(0, 0, r))); c.cosas.push(m); return m; };
+        const s = pega(new PlaneGeometry(w * 1.16, h * 1.12), mSombra, .012, -.018, -.002); s.renderOrder = 0;
+        if (a.marco && !mio) pega(new BoxGeometry(w + .05, h + .05, .022), mMarco, 0, 0, .008);
+        pega(new PlaneGeometry(w, h), papel(t), 0, 0, a.marco && !mio ? .021 : .004);
+        if (!a.marco || mio) for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) if (y > 0 || (a.n * 7 + x) % 5 > 1) pega(new PlaneGeometry(.056, .02), mCinta, x * (w / 2 - .012), y * (h / 2 - .008), .0055, -x * y * (.55 + (a.n * 13 % 7) * .08));
+        escena.add(...c.cosas); despertar();
+      }).catch(() => {});
     }
-    return null;
-  };
-  function gota(i) {
-    if (quieto) return entintar(i);
-    const t0 = performance.now();
-    const paso = () => { const t = Math.min(1, (performance.now() - t0) / 450); entintar(i, .15 + .85 * (1 - (1 - t) ** 3)); if (t < 1) requestAnimationFrame(paso); };
-    paso();
   }
+  function ubicar(c) { const a = c.a; c.p = a.muro ? B(DERECHA - .012, a.y, a.z) : B(a.x, FONDO - .006 + (a.y || 0) * .8 - .001 * (a.n % 5), a.z); c.q = new Quaternion().setFromEuler(new Euler(0, a.muro ? -Math.PI / 2 : 0, -(a.r || 0), 'YXZ')); }
+
+  /** Si pasó un rato, la luz se pone al día. */
+  function luces() { uDaruma.kSol.value.set(...COLOR_SOL.map((x, i) => x * luz.sol[i])); uDaruma.kLam.value.set(...luz.lampara); afuera.material.uniforms.c.value.set(luz.cielo[0] * .34, luz.cielo[1] * .42, luz.cielo[2] * .54); afuera.material.uniforms.n.value = luz.cielo[0] < .25 ? 1 : 0; }
+  // Lo que se ve por el ventanal: cielo, y de noche un resplandor de ciudad abajo.
+  const afuera = new Mesh(new PlaneGeometry(14, 9), new ShaderMaterial({ uniforms: { color: comun.color, c: { value: new Vector3() }, n: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform vec3 c; uniform float n; ${TONO} void main(){ float a = smoothstep(.15, .8, v.y); gl_FragColor = vec4(tono(c * mix(1.25, .8, a) + n * vec3(.05, .022, .009) * pow(1. - v.y, 3.)), 1.); }` }));
+  afuera.position.copy(B(-4.6, .5, 2.4)); afuera.rotation.y = Math.PI / 2; escena.add(afuera);
+  luces();
+  async function ponerHora() {
+    if (Date.now() - cuando < 15 * 60e3) return;
+    cuando = Date.now(); luz = luzDe(new Date()); comun.conSol.value = haySol() ? 1 : 0; luces();
+    for (const n of Object.keys(capas)) await iluminar(n).catch(() => {});
+    for (const c of cuelga.values()) for (const m of c.cosas) if (m.material.uniforms?.base) { m.material.uniforms.base = capas.papel.mat.uniforms.base; m.material.uniforms.sol = capas.papel.mat.uniforms.sol; }
+    await reflejos().catch(() => {}); acomodarTodos(true); despertar();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) ponerHora(); });
+  caja.append(lienzo, letreros);
 
   /* ---------- cámara ---------- */
   // Si el celular se queda corto, baja la nitidez antes que la fluidez.
-  let calidad = 2, cuadros = [], antes = 0;
+  let calidad = 2, cuadros = [], antes = 0, resto = 0, maxYaw = .4, maxPit = .05;
   function medir() {
     W = caja.clientWidth || 1; H = caja.clientHeight || 1;
-    pintor.setPixelRatio(Math.min(devicePixelRatio, calidad));
-    pintor.setSize(W, H, false);
-    camara.aspect = W / H;
-    camara.fov = W < H ? 82 : 52;
-    camara.updateProjectionMatrix();
-    despertar();
+    pintor.setPixelRatio(Math.min(devicePixelRatio, calidad)); pintor.setSize(W, H, false);
+    camara.aspect = W / H; const v = W < H ? 62 : Math.min(58, 2 * Math.atan(Math.tan(31 * Math.PI / 180) / camara.aspect) * 180 / Math.PI + 4);
+    camara.fov = v; camara.updateProjectionMatrix();
+    const medioH = Math.atan(Math.tan(v * Math.PI / 360) * camara.aspect), medioV = v * Math.PI / 360;
+    maxYaw = Math.max(.04, 41.3 * Math.PI / 180 - medioH); maxPit = Math.max(.01, 34.4 * Math.PI / 180 - medioV); despertar();
   }
   function contar(ahora) {
     if (antes && ahora - antes < 400) cuadros.push(ahora - antes);
-    antes = ahora;
     if (cuadros.length < 50) return;
-    if (cuadros.reduce((x, y) => x + y) / cuadros.length > 24 && calidad > 1) { calidad -= .5; medir(); }
+    if (cuadros.reduce((x, y) => x + y) / cuadros.length > 26 && calidad > 1) { calidad -= .5; medir(); }
     cuadros = [];
   }
-  const v = new Vector3(), mira = new Vector3();
+  const mira = new Vector3(), v = new Vector3(), RUMBO = MIRA.clone().sub(ENTRADA), PIT0 = Math.atan2(RUMBO.y, -RUMBO.z);
   function acomodar() {
-    if (viaje) {
-      viaje.camino.getPoint(suave(viaje.t), camara.position);
-      mira.lerpVectors(viaje.desde, viaje.hasta, suave(Math.min(1, viaje.t * 1.25)));
-    } else {
-      camara.position.set(ENTRADA.x + giro.x * .55, ENTRADA.y + giro.y * .22, ENTRADA.z);
-      mira.set(MIRA.x + giro.x * 2.6, MIRA.y - giro.y * .9, MIRA.z);
+    if (viaje) { viaje.camino.getPoint(suave(viaje.t), camara.position); mira.lerpVectors(viaje.desde, viaje.hasta, suave(Math.min(1, viaje.t * 1.25))); }
+    else {
+      const yaw = giro.x * maxYaw, pit = PIT0 - giro.y * maxPit;
+      camara.position.set(ENTRADA.x + giro.x * .2, ENTRADA.y + giro.y * .06, ENTRADA.z);
+      mira.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)).multiplyScalar(4).add(camara.position);
     }
-    camara.lookAt(mira);
+    camara.lookAt(mira); camara.updateMatrixWorld();
   }
   function rotular() {
-    for (const m of mesas) {
-      v.copy(m.letrero).project(camara);
-      const an = m.boton.offsetWidth / 2, x = Math.min(W - an - 14, Math.max(an + 14, (v.x + 1) / 2 * W));
-      m.boton.style.transform = `translate(${x - an}px,${(1 - v.y) / 2 * H - 60}px)`;
+    for (const [id, b] of nombres) {
+      const d = todos.get(id); if (!d) continue;
+      v.copy(d.b.position); v.y += (1.02 - CM) * d.h; v.project(camara);
+      const an = b.offsetWidth / 2, fuera = Math.abs(v.x) > 1.25 || v.z > 1, x = acotar((v.x + 1) / 2 * W, an + 10, W - an - 10);
+      b.style.visibility = fuera ? 'hidden' : ''; b.style.transform = `translate(${x - an}px,${(1 - v.y) / 2 * H - b.offsetHeight - 5}px)`;
     }
   }
+  function rotularNuevo() {
+    if (!recien) return; const { d, b } = recien; v.copy(d.b.position); v.y += (1.05 - CM) * d.h; v.project(camara);
+    const an = b.offsetWidth / 2, x = acotar((v.x + 1) / 2 * W, an + 10, W - an - 10); b.style.transform = `translate(${x - an}px,${(1 - v.y) / 2 * H - b.offsetHeight - 6}px)`;
+  }
+  const PASO = 1 / 120; let desorden = false;
   function cuadro(ahora) {
-    raf = 0;
-    if (!visible) return;
-    const paso = Math.min(.05, (ahora - (antes || ahora)) / 1000);
-    contar(ahora);
-    const k = 1 - Math.exp(-paso * 9);
+    raf = 0; if (!visible) return;
+    const dt = Math.min(.05, (ahora - (antes || ahora - 16)) / 1000);
+    contar(ahora); antes = ahora;
+    const k = 1 - Math.exp(-dt * 9);
     giro.x += (giro.tx - giro.x) * k; giro.y += (giro.ty - giro.y) * k;
-    let sigue = Math.abs(giro.tx - giro.x) + Math.abs(giro.ty - giro.y) > .0008 || tocando;
-    const f = viaje && viaje.t < 1 && viaje;
-    if (f) { f.t = quieto ? 1 : Math.min(1, f.t + paso / f.dura); sigue = true; }
-    acomodar(); rotular();
-    pintor.render(escena, camara);
+    let sigue = Math.abs(giro.tx - giro.x) + Math.abs(giro.ty - giro.y) > .0008 || !!toque;
+    const f = viaje && viaje.t < 1 && viaje; if (f) { f.t = quieto ? 1 : Math.min(1, f.t + dt / f.dura); sigue = true; }
+    const activos = preso || lista.some(d => d.b.sleepState !== Body.SLEEPING || d.crece !== 1 || d.seVa);
+    if (activos) {
+      resto = Math.min(resto + dt, .034); while (resto >= PASO) { if (preso) empujar(); mundo.step(PASO); resto -= PASO; }
+      for (const d of [...lista]) {
+        if (d.seVa) { d.seVa.t += dt / 1.3; d.crece = Math.max(.001, 1 - suave(Math.min(1, d.seVa.t))); if (d.seVa.t >= 1) { sacar(d); repartir(); acomodarTodos(true); d.seVa.fin(); } }
+        else if (d.crece < 1) d.crece = Math.min(1, d.crece + dt * 3.4);
+        if (d.b.position.y < -1 || Math.abs(d.b.position.x) > 3.2) aCasa(d);
+      }
+      acomodarTodos(false); sigue = true;
+    }
+    acomodar(); rotular(); rotularNuevo(); pintor.render(escena, camara);
     if (f && f.t === 1) f.fin?.();
     if (sigue) despertar(); else antes = 0;
   }
   // Solo se dibuja cuando algo se mueve: así no gasta batería.
   function despertar() { raf ||= requestAnimationFrame(cuadro); }
 
-  function viajar(puntos, hasta, dura, fin) {
-    caja.classList.add('yendo');
-    viaje = { t: 0, dura, desde: mira.clone(), hasta, fin, camino: new CatmullRomCurve3([camara.position.clone(), ...puntos]) };
-    despertar();
-  }
-  function ir(i) {
-    if (viaje) return;
-    const c = mesas[i].centro, lado = Math.sign(c.x);
-    viajar([new Vector3(c.x * .35, 1.75, c.z + 1.7), new Vector3(c.x - lado * .02, c.y + .95, c.z + .32)], c.clone(), 1.7, () => alEntrar(i));
-  }
-  function acercar() {
-    if (viaje) return;
-    // De pie frente a él, a la altura de los ojos y a la distancia justa para que quepan los dos.
-    const lejos = Math.max(1.05, .62 / (Math.tan(camara.fov / 2 * Math.PI / 180) * Math.min(1, camara.aspect)));
-    viajar([new Vector3(0, 1.66, lejos + 1), new Vector3(0, 1.55, lejos - .4)], new Vector3(0, 1.53, -.4), 1.6, () => { cerca = true; caja.classList.add('cerca'); alAcercar(true, trazos.length > 0); });
+  function viajar(puntos, hasta_, dura, fin) { caja.classList.add('yendo'); viaje = { t: 0, dura, desde: mira.clone(), hasta: hasta_, fin, camino: new CatmullRomCurve3([camara.position.clone(), ...puntos]) }; despertar(); }
+  /** La cámara se para frente a un daruma, a la distancia justa para que quepa su cara. */
+  function acercar(d) {
+    if (viaje || !d) return;
+    if (!d.fijo) aCasa(d);
+    const c = new Vector3().copy(d.b.position); c.y += (.52 - CM) * d.h;
+    const tan = Math.tan(camara.fov / 2 * Math.PI / 180), lejos = Math.max(d.h * .86 / tan, d.h * .62 / (tan * Math.min(1, camara.aspect)));
+    const frente = new Vector3(Math.sin(d.vuelta), 0, Math.cos(d.vuelta)), haciaMi = ENTRADA.clone().sub(c).setY(0).normalize(), dir = frente.multiplyScalar(.55).add(haciaMi).normalize();
+    const fin = c.clone().addScaledVector(dir, lejos); fin.y += d.h * .16; const medio = camara.position.clone().lerp(fin, .55); medio.y += .12;
+    c.y -= d.h * .1;
+    viajar([medio, fin], c, 1.4, () => { cerca = d; caja.classList.add('cerca'); alAcercar(d.id); });
   }
   /** La cámara regresa a la entrada por donde vino. */
   function regresar() {
     if (!viaje) return;
-    if (cerca) { cerca = false; caja.classList.remove('cerca'); alAcercar(false); }
-    const ida = viaje;
-    viaje = { t: 0, dura: 1.2, desde: ida.hasta, hasta: ida.desde, camino: new CatmullRomCurve3([...ida.camino.points].reverse()),
-      fin: () => { viaje = null; caja.classList.remove('yendo'); despertar(); } };
+    if (cerca) { cerca = null; caja.classList.remove('cerca'); alAcercar(null); }
+    const ida = viaje; viaje = { t: 0, dura: 1.1, desde: ida.hasta, hasta: ida.desde, camino: new CatmullRomCurve3([...ida.camino.points].reverse()), fin: () => { viaje = null; caja.classList.remove('yendo'); despertar(); } };
     despertar();
   }
 
   /* ---------- manos ---------- */
-  const punto = new Vector2();
-  function apuntar(e) {
-    const q = lienzo.getBoundingClientRect();
-    punto.set((e.clientX - q.left) / q.width * 2 - 1, 1 - (e.clientY - q.top) / q.height * 2);
-    rayo.setFromCamera(punto, camara);
-  }
-  let x0, y0, gx, gy, movido, trazo = null;
-  lienzo.onpointerdown = e => {
-    if (tocando) return;
-    if (cerca) {
-      const o = ojoEn(e);
-      if (o) { lienzo.setPointerCapture(e.pointerId); tocando = true; trazo = { ojo: o.i, puntos: [o.p] }; }
-      return;
+  const punto = new Vector2(), objetivo = new Vector3(); let toque = null, trazo = null, preso = null;
+  function apuntar(e) { const q = lienzo.getBoundingClientRect(); punto.set((e.clientX - q.left) / q.width * 2 - 1, 1 - (e.clientY - q.top) / q.height * 2); rayo.setFromCamera(punto, camara); }
+  const R = rayo.ray;
+  /** A qué distancia está lo primero que hay en el camino, sin contar los darumas. */
+  function lejosFijo() { desde.copy(R.origin); hasta.copy(R.origin).vadd(new Vec3(R.direction.x * 9, R.direction.y * 9, R.direction.z * 9), hasta); let r = null; mundo.raycastAll(desde, hasta, { skipBackfaces: true }, x => { if (x.body === suelo && (!r || x.distance < r.d)) r = { d: x.distance, p: x.hitPointWorld.clone(), n: x.hitNormalWorld.clone() }; }); return r; }
+  function daruma(dedo = true) {
+    let mejor = null, cual = Infinity; const pared = lejosFijo()?.d ?? 99;
+    for (const d of [...lista, elViejo]) {
+      v.copy(d.b.position); v.y += (.53 - CM) * d.h; const l = v.distanceTo(R.origin), falta = R.distanceToPoint(v) - d.h * .47, holgura = dedo && !d.fijo ? l * .012 : 0;
+      if (falta > holgura || l > pared + d.h * (d.fijo ? 1 : .9)) continue;
+      const nota = l + Math.max(0, falta) * 20; if (nota < cual) { cual = nota; mejor = d; }
     }
+    return mejor;
+  }
+  function afiche() {
+    for (const [n, c] of [...cuelga].reverse()) { if (!c.p) continue; const nor = v.set(0, 0, 1).applyQuaternion(c.q), t = c.p.clone().sub(R.origin).dot(nor) / R.direction.dot(nor); if (t <= 0) continue; const q = R.origin.clone().addScaledVector(R.direction, t).sub(c.p).applyQuaternion(c.q.clone().invert()); if (Math.abs(q.x) < c.w / 2 && Math.abs(q.y) < c.h / 2) return { n, vacio: c.clave === 'vacio', mio: c.clave !== c.a.f }; }
+    return null;
+  }
+  function ojoEn(e, d) {
+    apuntar(e);
+    for (let i = 0; i < 2; i++) { const x = d.ojos.ojos[i].disco, antes_ = x.visible; x.visible = true; const uv = rayo.intersectObject(x)[0]?.uv; x.visible = antes_; if (uv) return { i, p: [Math.round((uv.x * 2 - 1) * 100), Math.round((1 - uv.y * 2) * 100)] }; }
+    return null;
+  }
+  // El que se levanta va a donde apunta el dedo, encima de lo que haya ahí, pero choca con todo.
+  function seguir() {
+    const r = lejosFijo(), h = preso.h; if (!r) return;
+    objetivo.set(r.p.x, r.p.y, r.p.z); if (r.n.y > .6) objetivo.y += h * .3 + .06; else objetivo.addScaledVector(v.set(r.n.x, r.n.y, r.n.z), h * .5);
+    objetivo.x = acotar(objetivo.x, -DERECHA + h * .5, DERECHA - h * .5); objetivo.y = acotar(objetivo.y, h * .3, 3); objetivo.z = acotar(objetivo.z, -FONDO + h * .5, 2.6);
+  }
+  function empujar() {
+    const b = preso.b; v.set(objetivo.x - b.position.x, objetivo.y - b.position.y, objetivo.z - b.position.z).multiplyScalar(12).clampLength(0, 3.4);
+    b.angularVelocity.x += (v.z - b.velocity.z) * .1; b.angularVelocity.z -= (v.x - b.velocity.x) * .1; b.angularVelocity.scale(.985, b.angularVelocity);
+    b.quaternion.vmult(arriba, uu); b.angularVelocity.x -= uu.z * .4; b.angularVelocity.z += uu.x * .4; b.velocity.set(v.x, v.y, v.z); b.wakeUp();
+  }
+  const revuelto = () => { const x = lista.some(d => Math.hypot(d.b.position.x - d.casa.x, d.b.position.z - d.casa.z) > .06); if (x !== desorden) { desorden = x; alDesordenar(x); } };
+  lienzo.onpointerdown = e => {
+    if (toque) return;
     lienzo.setPointerCapture(e.pointerId);
-    tocando = true; movido = false; x0 = e.clientX; y0 = e.clientY; gx = giro.tx; gy = giro.ty; despertar();
+    if (cerca) { const o = cerca.terminado ? null : ojoEn(e, cerca); if (o) { toque = { ojo: true }; trazo = { d: cerca, ojo: o.i, puntos: [o.p] }; } return; }
+    if (viaje) return;
+    apuntar(e); toque = { x: e.clientX, y: e.clientY, gx: giro.tx, gy: giro.ty, d: daruma(), movido: false }; despertar();
   };
   lienzo.onpointermove = e => {
-    if (!tocando) return;
+    if (!toque) return;
     if (trazo) {
-      const o = ojoEn(e), u = trazo.puntos.at(-1);
-      if (o?.i !== trazo.ojo || Math.hypot(o.p[0] - u[0], o.p[1] - u[1]) < 7) return;
-      if (trazo.puntos.length === 1) trazos.push(trazo);
-      trazo.puntos.push(o.p);
-      entintar(trazo.ojo);
-      return;
+      const o = ojoEn(e, trazo.d), u = trazo.puntos.at(-1); if (o?.i !== trazo.ojo || Math.hypot(o.p[0] - u[0], o.p[1] - u[1]) < 7) return;
+      if (trazo.puntos.length === 1) trazo.d.ojos.trazos.push({ ojo: trazo.ojo, puntos: trazo.puntos });
+      trazo.puntos.push(o.p); entintar(trazo.d.ojos, trazo.ojo); return;
     }
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    if (Math.hypot(dx, dy) > 8) movido = true;
-    const ancho = Math.min(W, 520);
-    giro.tx = Math.max(-1, Math.min(1, gx - dx / ancho * 1.5));
-    giro.ty = Math.max(-1, Math.min(1, gy + dy / ancho * 1.2));
+    const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+    if (!toque.movido && Math.hypot(dx, dy) < 8) return;
+    toque.movido = true;
+    if (toque.d && !toque.d.fijo) { preso = toque.d; apuntar(e); seguir(); preso.b.wakeUp(); }
+    else { const ancho = Math.min(W, 520); giro.tx = acotar(toque.gx - dx / ancho * 1.5, -1, 1); giro.ty = acotar(toque.gy + dy / ancho * 1.6, -1, 1); }
     despertar();
   };
   lienzo.onpointerup = lienzo.onpointercancel = e => {
-    if (!tocando) return;
-    tocando = false;
-    if (trazo) {
-      const t = trazo; trazo = null;
-      if (t.puntos.length === 1) { if (e.type !== 'pointerup') return; trazos.push(t); gota(t.ojo); }
-      alPintar(trazos);
-      return;
-    }
-    if (movido || e.type !== 'pointerup') return;
-    apuntar(e);
-    const lejos = o => rayo.intersectObject(o)[0]?.distance ?? Infinity;
-    const [d, i] = mesas.map((m, k) => [lejos(m.bulto), k]).sort((a, b) => a[0] - b[0])[0], dd = lejos(daruma);
-    if (dd < d) acercar(); else if (d < Infinity) ir(i);
+    if (!toque) return; const t = toque; toque = null;
+    if (trazo) { const x = trazo; trazo = null; if (x.puntos.length === 1) { if (e.type !== 'pointerup') return; x.d.ojos.trazos.push({ ojo: x.ojo, puntos: x.puntos }); gota(x.d.ojos, x.ojo); } alPintar(x.d.id, structuredClone(x.d.ojos.trazos)); return; }
+    if (preso) { preso = null; setTimeout(revuelto, 60); setTimeout(revuelto, 2500); return despertar(); }
+    if (t.movido || e.type !== 'pointerup') return;
+    if (t.d) { if (t.d.tam === 'g') return acercar(t.d); const b = t.d.b; b.wakeUp(); b.angularVelocity.x += R.direction.z * 6; b.angularVelocity.z -= R.direction.x * 6 + Math.random() * 2 - 1; despertar(); return alTocar({ id: t.d.id }); }
+    apuntar(e); const a = afiche(); alTocar(a && { afiche: a });
   };
   new ResizeObserver(() => { if (visible && caja.clientWidth) medir(); }).observe(caja);
   medir();
   // Un paneo corto al entrar: enseña el cuarto y mide la fluidez.
-  if (!quieto) { giro.x = -.55; giro.y = .5; despertar(); }
+  if (!quieto) { giro.x = -.6; giro.y = .4; }
 
   return {
-    acercar, regresar, lienzo,
-    nombres(lista) { mesas.forEach((m, i) => { m.boton.textContent = lista[i]; }); despertar(); },
-    ojos(lista) { if (trazo) return; trazos = [...lista]; ojos.forEach((_, i) => entintar(i)); },
-    borrarUltimo() { const u = trazos.pop(); if (u) { entintar(u.ojo); alPintar(trazos); } },
-    /** Al volver de una mesa la cámara sube; al salir del Taller deja de dibujar. */
+    lienzo, poner, afiches, regresar, acercar: id => acercar(id === 'daruma' ? elViejo : todos.get(id)),
+    ordenar() { for (const d of lista) aCasa(d); acomodarTodos(true); desorden = false; alDesordenar(false); despertar(); },
+    borrarUltimo() { if (!cerca) return; const o = cerca.ojos, u = o.trazos.pop(); if (u) { entintar(o, u.ojo); alPintar(cerca.id, structuredClone(o.trazos)); } },
+    /** Se va del cuarto: hace una reverencia y se encoge. */
+    despedir(id) { const d = todos.get(id); return new Promise(si => { if (!d || quieto) return si(); d.b.wakeUp(); d.b.angularVelocity.set(4.5, 0, 0); setTimeout(() => { d.seVa = { t: 0, fin: si }; d.b.wakeUp(); despertar(); }, 900); despertar(); }); },
+    /** Un brinco de alegría. */
+    brincar(id) { const d = todos.get(id); if (!d || quieto) return; d.b.wakeUp(); d.b.velocity.y = 1.6; d.b.angularVelocity.set(0, 0, 1.5); despertar(); },
+    /** Al volver de un proyecto la cámara sube; al salir del Taller deja de dibujar. */
     mostrar(si) { visible = si; antes = 0; if (si) { medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
+    pruebas: { rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
   };
 }

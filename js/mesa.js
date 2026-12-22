@@ -62,7 +62,7 @@ let A = null;   // todo lo de la mesa abierta; null si no hay ninguna
 export async function verMesa(id) {
   if (A?.M.id === id) return A.nodos;
   const mesa = await leerMesa(id);
-  if (!mesa) return [h('h1', {}, 'Esa mesa ya no está'), h('p', {}, h('a', { href: '#taller' }, 'Volver al estudio'))];
+  if (!mesa) return [h('h1', {}, 'Ese proyecto ya no está'), h('p', {}, h('a', { href: '#taller' }, 'Volver al taller'))];
   if (faltaBajar()) return [h('h1', {}, mesa.nombre), h('p', { className: 'vacio' }, 'Estoy bajando tus mesas. En un momento se abre.')];
   soltarMesa(); // Al pasar de una mesa a otra se cierra la anterior.
   ultima.poner(id);
@@ -85,14 +85,14 @@ function armar(guardada) {
   const vacia = h('p', { className: 'mesa-vacia' }, 'La mesa está vacía. Toca Agregar, o arrastra algo hasta aquí.');
   const campo = h('div', { className: 'campo', tabIndex: 0, 'aria-label': 'Mesa ' + M.nombre }, mundo, vacia, guiaX, guiaY, lazo, marco);
   const nombre = h('button', { type: 'button', className: 'nombre', onclick: async () => {
-    const n = await pedirTexto({ titulo: 'Nombre de la mesa', valor: M.nombre, corto: true });
+    const n = await pedirTexto({ titulo: 'Nombre del proyecto', valor: M.nombre, corto: true });
     if (n && vivo) { M.nombre = n; nombre.textContent = n; guardar(); }
   } }, M.nombre);
   const barra = h('div', { className: 'barra-mesa' });
   const atras = h('button', { type: 'button', className: 'signo', 'aria-label': 'Deshacer', onclick: () => pasar(hechos, rehechos) }, '↶'), otraVez = h('button', { type: 'button', className: 'signo', 'aria-label': 'Rehacer', onclick: () => pasar(rehechos, hechos) }, '↷');
   const vuelta = h('span', { className: 'vuelta' }, atras, otraVez);
   const nodo = h('section', { className: 'mesa' }, campo,
-    h('header', { className: 'techo-mesa' }, h('a', { href: '#taller', className: 'lineal' }, 'Estudio'), nombre, vuelta, h('button', { type: 'button', className: 'lineal', onclick: () => verTodo() }, 'Ver todo')), barra);
+    h('header', { className: 'techo-mesa' }, h('a', { href: '#taller', className: 'lineal' }, 'Taller'), nombre, vuelta, h('button', { type: 'button', className: 'lineal', onclick: () => verTodo() }, 'Ver todo')), barra);
 
   /* ---------- guardar y deshacer ---------- */
   const foto_ = () => JSON.stringify({ piezas: M.piezas, libre: M.libre, ordenada: M.ordenada });
@@ -561,7 +561,7 @@ function armar(guardada) {
       const donde = await llevar(m.id, structuredClone(van), M.archivos);
       cambiar(() => { M.piezas = M.piezas.filter(x => !van.includes(x)); sel.clear(); });
       avisar(`Ya está en ${donde}.`);
-    } }, h('strong', {}, m.nombre))))) : h('p', { className: 'vacio' }, 'No hay otra mesa. Crea una desde el estudio, en Mesas.'));
+    } }, h('strong', {}, m.nombre))))) : h('p', { className: 'vacio' }, 'No hay otra mesa. Crea otro proyecto desde el Taller.'));
   }
   const papel = l => { const ks = Object.keys(PAPELES), k = ks[(ks.indexOf(l[0].papel || 'blanco') + 1) % ks.length]; cambiar(() => l.forEach(p => { p.papel = k; })); };
   const letra = (l, k) => cambiar(() => l.forEach(p => { p.t = acotar(Math.round((p.t || 18) * k), 8, 400); }));

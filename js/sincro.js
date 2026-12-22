@@ -15,7 +15,9 @@ const oyentes = new Set();
 export const alCambiar = f => { oyentes.add(f); return () => oyentes.delete(f); };
 const contar = que => oyentes.forEach(f => f(que));
 
-export const pendientes = async () => [...await todos('notas'), ...await todos('gustos'), ...await todos('hilos'), ...await todos('senales'), ...await todos('mesas'), ...await todos('subrayados'), ...await todos('domingos')].filter(x => x.pendiente).length;
+// Lo que se escribe en el celular, en el orden en que sube, y cómo se llama en el historial del diario.
+const MIAS = { gustos: 'Me gusta', notas: 'Nota', hilos: 'Hilo escogido', senales: 'Señal', subrayados: 'Subrayado', domingos: 'Domingo', darumas: 'Daruma', muro: 'Muro', mesas: 'Mesa' };
+export const pendientes = async () => (await Promise.all(Object.keys(MIAS).map(todos))).flat().filter(x => x.pendiente).length;
 
 /** Lo que va a GitHub, sin los datos que solo usa el celular. */
 const limpio = ({ id, pendiente, version, sha, subida, borrada, ...resto }) => resto;
@@ -37,7 +39,7 @@ async function subir(tabla) {
       }
       for (const r of cosa.sobran || []) await borrar(r, 'Quitar archivo');
       const { sobran, ...datos } = limpio(cosa);
-      sha = await escribir(ruta, datos, { notas: 'Nota', gustos: 'Me gusta', hilos: 'Hilo escogido', senales: 'Señal', mesas: 'Mesa', subrayados: 'Subrayado', domingos: 'Domingo' }[tabla], cosa.sha);
+      sha = await escribir(ruta, datos, MIAS[tabla], cosa.sha);
     }
     // Si rom la cambió mientras subía, queda pendiente para la próxima vuelta.
     const ahora = await uno(tabla, cosa.id);
@@ -84,9 +86,9 @@ async function bajarArchivos(arbol) {
   const tengo = new Set(await claves('archivos'));
   const dias = (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const notas = (await todos('notas')).filter(n => !n.borrada);
-  const mesas = await todos('mesas');
+  const mesas = await todos('mesas'), mios = [...await todos('darumas'), ...await todos('muro')].filter(x => !x.borrada);
   const ojo = (await todos('ojo')).flatMap(o => o.imagenes.map(i => 'ojo/img/' + i.archivo));
-  for (const ruta of [...dias.flatMap(rutasDe), ...[...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
+  for (const ruta of [...dias.flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;
     await poner('archivos', { ruta, tipo: tipoDe(ruta), datos: await bajar(arbol.get(ruta)), subido: true });
     contar('datos');
@@ -102,25 +104,10 @@ export async function sincronizar() {
   try {
     do {
       otra = false;
-      await subir('gustos');
-      await subir('notas');
-      await subir('hilos');
-      await subir('senales');
-      await subir('subrayados');
-      await subir('domingos');
-      await subir('mesas');
+      for (const t of Object.keys(MIAS)) await subir(t);
       const arbol = await listar();
       await bajarDias(arbol);
-      await bajarTabla('gustos', arbol);
-      await bajarTabla('notas', arbol);
-      await bajarTabla('hilos', arbol);
-      await bajarTabla('retos', arbol);
-      await bajarTabla('senales', arbol);
-      await bajarTabla('subrayados', arbol);
-      await bajarTabla('domingos', arbol);
-      await bajarTabla('mesas', arbol);
-      await bajarTabla('rutas', arbol);
-      await bajarTabla('ojo', arbol);
+      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual']) await bajarTabla(t, arbol);
       contar('datos');
       await bajarArchivos(arbol);
     } while (otra);

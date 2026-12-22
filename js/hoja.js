@@ -31,7 +31,7 @@ export async function achicar(archivo) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {}) {
+export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra, alGuardar } = {}) {
   const creada = nota?.creada || new Date().toISOString();
   const id = nota?.id || nuevoId(creada);
   let archivos = [...(nota?.archivos || [])];
@@ -92,14 +92,16 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {
     if (!texto && !archivos.length && !recorte) return campo.focus();
     guardada = true;
     const sobran = (nota?.archivos || []).filter(a => !archivos.some(b => b.ruta === a.ruta)).map(a => a.ruta);
-    await anotar('notas', {
+    const queda = {
       ...nota, ...extra, id, texto, creada, archivos, etapa, ref: nota ? nota.ref : ref,
       ...(nota && { editada: new Date().toISOString() }),
       ...((sobran.length || nota?.sobran) && { sobran: [...(nota?.sobran || []), ...sobran] }),
-    });
+    };
+    await anotar('notas', queda);
     if (suelta) localStorage.removeItem(BORRADOR);
     cerrar();
     avisar('Guardado en tu cuaderno.');
+    alGuardar?.(queda);
   } },
   h('div', { className: 'fila separada arriba' }, h('button', { type: 'button', className: 'lineal', onclick: cerrar }, 'Cerrar'), h('button', { type: 'submit', className: 'boton' }, 'Guardar')),
   h('label', { htmlFor: 'texto', className: 'frase' }, titulo || (nota ? 'Editar nota' : ref ? `¿Qué le robas a ${ref.titulo}?` : 'Una idea')),

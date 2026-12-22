@@ -3,6 +3,7 @@ import { todos, uno, urlDe } from './almacen.js';
 import { h, dato, sinTildes, fechaDia } from './util.js';
 import { dias, ver } from './feed.js';
 import { foto } from './marcas.js';
+import { hechos, verDaruma } from './darumas.js';
 import { subrayados, respuestas, tarjetaRespuesta, PARA, irA, cita } from './subrayar.js';
 
 const formas = new Map();
@@ -51,18 +52,24 @@ async function fichas(lista) {
   return m;
 }
 
-const TIPOS = { gusto: 'Me gusta', subrayado: 'Subrayado', pregunta: 'Preguntas', nota: 'Del cuaderno' };
+const TIPOS = { gusto: 'Me gusta', subrayado: 'Subrayado', pregunta: 'Preguntas', nota: 'Del cuaderno', hecho: 'Lo que hice', proyecto: 'Proyectos' };
 const busca = { texto: '', que: '', para: '' };
 
 export async function verArchivo(dato_) {
   if (TIPOS[dato_]) busca.que = dato_;
   const lista = await dias(), resp = respuestas(lista), claves = await fichas(lista), subs = (await subrayados()).filter(s => !s.pasos);
   const imagenes = await piezas(), conImagen = new Set(imagenes.filter(x => x.que === 'nota').map(x => x.cuando));
+  const mios = await hechos(), proyectos = (await todos('mesas')).filter(m => !m.borrada && (m.guardada || m.terminado));
   const pide = s => s.para?.some(p => p === 'saber' || p === 'entender');
   const todo = [
     ...imagenes,
     ...subs.filter(s => !s.imagen).map(s => ({ que: 'subrayado', de: s.ref.id, para: s.para, cuando: s.creada, frase: s.texto, titulo: s.ref.titulo, texto: s.porque, abrir: () => { location.hash = irA(s); } })),
     ...(await todos('notas')).filter(n => !n.borrada && n.texto && !n.subrayado && !conImagen.has(n.creada)).map(n => ({ que: 'nota', de: n.ref?.id, cuando: n.creada, escrito: n.texto, titulo: n.ref?.titulo, abrir: () => { location.hash = `#cuaderno/${diaDe(n.creada)}~${n.id}`; } })),
+    ...await Promise.all(mios.map(async x => {
+      const src = x.archivos?.[0] && await urlDe(x.archivos[0].ruta), forma = src && await medir(src);
+      return { que: 'hecho', cuando: x.cuando, ...(forma ? { src, forma, alt: x.titulo } : {}), titulo: x.titulo, texto: x.texto, abrir: () => verDaruma(x.id) };
+    })),
+    ...proyectos.map(m => ({ que: 'proyecto', cuando: m.terminado || m.soltado || m.cuando || m.creada, escrito: m.nombre, titulo: m.terminado ? 'Proyecto terminado' : m.soltado ? 'Proyecto que soltaste' : 'Proyecto archivado', texto: m.quiero, abrir: () => { location.hash = '#mesa/' + m.id; } })),
   ].sort((a, b) => b.cuando.localeCompare(a.cuando));
   if (!todo.length) return [h('h1', {}, 'Archivo'), h('p', { className: 'vacio' }, 'Está vacío. Aquí queda todo lo que te guste, lo que subrayes y lo que anotes, siempre con su fuente.')];
 

@@ -1,54 +1,106 @@
-// La entrada al Taller: el estudio en 3D. Si el celular no puede mostrarlo, quedan los mismos caminos en una lista.
-import { h, avisar } from './util.js';
-import { cuantoHacer } from './hacer.js';
-import { mesas, escogerMesa, ultima, ojosDaruma, pintarDaruma } from './mesas.js';
+// El Taller: el cuarto en 3D con los darumas. Si el celular no puede mostrarlo, queda lo mismo en una lista.
+import { h, dato, avisar, fechaNota } from './util.js';
+import { mesas, escogerMesa, nuevoProyecto, ojosDaruma, pintarDaruma, leerMesa, cambiarProyecto, soltarProyecto, ojosDe, enCurso, comoVa, MAX_EN_CURSO } from './mesas.js';
+import { hechos, marcarHecho, verDaruma, recien } from './darumas.js';
+import { misAfiches, panelAfiche } from './muro.js';
+import { panel, pedirTexto } from './panel.js';
 
-let cuarto = null, cargando = null, sin3D = false, puestas = [];
-const carga = h('p', { className: 'carga', role: 'status' }, 'Abriendo el estudio…');
+let cuarto = null, cargando = null, sin3D = false, cerca = null, pregunta;
+const carga = h('p', { className: 'carga', role: 'status' }, 'Abriendo el taller…');
 const caja = h('div', { className: 'cuarto' }, carga);
-const pista = h('p', { className: 'pista' }, 'Toca una mesa para trabajar, o el Daruma para pintarle un ojo.');
-const deshacer = h('button', { type: 'button', className: 'boton', hidden: true, onclick: () => cuarto.borrarUltimo() }, 'Deshacer');
-const frente = h('div', { className: 'frente', hidden: true }, h('p', {}, 'Tócale un ojo, o píntalo con el dedo.'),
-  h('div', { className: 'fila' }, h('button', { type: 'button', className: 'boton', onclick: () => cuarto.regresar() }, 'Volver'), deshacer));
+const pista = h('p', { className: 'pista' }, 'Toca un daruma para ver qué es. Puedes empujarlos, levantarlos y lanzarlos.');
+const frente = h('div', { className: 'frente', hidden: true });
+const acomodar = h('button', { type: 'button', className: 'suelta', hidden: true, onclick: () => cuarto.ordenar() }, 'Acomodar');
 const pie = h('div', { className: 'pie-cuarto' });
-const nodo = h('section', { className: 'estudio', 'aria-label': 'Tu estudio' }, caja, frente, pie);
+const nodo = h('section', { className: 'estudio', 'aria-label': 'Tu taller' }, caja, frente, pie);
 
-const entrar = i => { if (puestas[i]) location.hash = '#mesa/' + puestas[i].id; };
+const boton = (texto, onclick, clase = '') => h('button', { type: 'button', className: clase, onclick }, texto);
+/** Una sola tira de botones, siempre en el mismo sitio. */
+const tira = (...n) => h('div', { className: 'tira-taller' }, ...n);
+
+/* ---------- frente a un daruma grande ---------- */
+async function verFrente(id) {
+  cerca = id;
+  frente.hidden = !id; pie.hidden = !!id;
+  if (!id) return;
+  if (id === 'daruma') {
+    const t = await ojosDaruma();
+    return frente.replaceChildren(h('p', {}, 'Tócale un ojo, o píntalo con el dedo.'), tira(boton('Volver', () => cuarto.regresar()), t.length > 0 && boton('Deshacer', () => cuarto.borrarUltimo())));
+  }
+  const m = await leerMesa(id), n = ojosDe(m);
+  if (cerca !== id) return;
+  frente.replaceChildren(h('p', {}, h('strong', {}, m.nombre), h('br'), m.terminado ? `Lo terminaste, ${fechaNota(m.terminado).split(',')[0]}.` : n ? m.quiero || 'En curso. Píntale el otro ojo cuando esté terminado.' : 'Una idea sin empezar. Píntale un ojo cuando empieces.'),
+    tira(boton('Volver', () => cuarto.regresar()), ...(m.terminado ? [] : [m.trazos?.length > 0 && boton('Deshacer', () => cuarto.borrarUltimo()), boton('Más', () => masDe(id))]),
+      h('a', { className: 'rojo', href: '#mesa/' + id }, 'Entrar')));
+}
+async function masDe(id) {
+  const m = await leerMesa(id), p = panel(m.nombre), op = (t, d, f) => h('button', { type: 'button', className: 'opcion', onclick: () => { p.cerrar(); f(); } }, t, dato(d));
+  p.llenar(op('Qué quiero lograr', m.quiero || 'Todavía no lo has escrito', () => lograr(id)),
+    op('Soltarlo', 'Sale del cuarto y queda en tu Archivo, con todo lo suyo', () => soltar(m)));
+}
+async function lograr(id) {
+  const m = await leerMesa(id), t = await pedirTexto({ titulo: '¿Qué quieres lograr?', valor: m.quiero || '', ayuda: 'Con una frase basta' });
+  if (t != null) { await cambiarProyecto(id, { quiero: t }); if (cerca === id) verFrente(id); }
+}
+/** Soltar no es fallar: una despedida corta y queda guardado. */
+function soltar(m) {
+  const p = panel(`¿Soltar ${m.nombre}?`);
+  p.llenar(h('p', { className: 'parrafo' }, 'No todo se termina, y está bien. Lo que hiciste se queda contigo, en el Archivo.'),
+    h('div', { className: 'fila' }, boton('Despedirme', async () => {
+      p.cerrar();
+      if (cuarto && !sin3D) { if (cerca) await new Promise(si => { cuarto.regresar(); setTimeout(si, 1250); }); await cuarto.despedir(m.id); }
+      await soltarProyecto(m.id); avisar(`Hasta luego, ${m.nombre}.`, { texto: 'Traer de vuelta', hacer: () => cambiarProyecto(m.id, { guardada: false, soltado: undefined }) });
+    }, 'boton rojo'), boton('Todavía no', () => p.cerrar(), 'lineal')));
+}
+/** Cambió la tinta de unos ojos. */
+async function alPintar(id, trazos) {
+  if (id === 'daruma') { await pintarDaruma(trazos); return verFrente(id); }
+  const m = await leerMesa(id), antes = ojosDe(m), ahora = ojosDe({ trazos });
+  if (!antes && ahora && (await enCurso()).length >= MAX_EN_CURSO) { avisar(`Ya tienes ${MAX_EN_CURSO} proyectos en curso. Termina o suelta uno y vuelve por este.`); return poner(); }
+  await cambiarProyecto(id, { trazos });
+  verFrente(id); clearTimeout(pregunta);
+  // Se espera a que levante el dedo un rato, por si está pintando con varios trazos.
+  if (ahora === 1 && antes === 0 && !m.quiero) pregunta = setTimeout(() => lograr(id), 1500);
+  if (ahora === 2) pregunta = setTimeout(async () => {
+    const x = await leerMesa(id); if (ojosDe(x) !== 2 || x.terminado) return;
+    if (cerca === id) { cuarto.brincar(id); await new Promise(si => setTimeout(si, 900)); cuarto.regresar(); await new Promise(si => setTimeout(si, 1200)); }
+    await cambiarProyecto(id, { terminado: new Date().toISOString() });
+    avisar(`Terminaste ${x.nombre}. Se va a la repisa.`, { texto: 'Todavía no', hacer: () => cambiarProyecto(id, { terminado: undefined, trazos: x.trazos.filter(t => t.ojo === x.trazos[0].ojo) }) });
+  }, 1800);
+}
 
 function abrirCuarto() {
   return cargando ??= import('../cuarto/cuarto.js').then(m => m.montar(caja, {
-    alEntrar: entrar,
-    alPintar: trazos => { deshacer.hidden = !trazos.length; pintarDaruma(trazos); },
-    alAcercar: (si, pintado) => { frente.hidden = !si; pie.hidden = si; deshacer.hidden = !pintado; },
-    alAvanzar: n => { carga.textContent = `Abriendo el estudio… ${Math.round(n * 100)} %`; },
+    alTocar: x => x?.id ? verDaruma(x.id) : x?.afiche && panelAfiche(x.afiche),
+    alPintar, alAcercar: verFrente,
+    alDesordenar: si => { acomodar.hidden = !si; },
+    alAvanzar: n => { carga.textContent = `Abriendo el taller… ${Math.round(n * 100)} %`; },
   })).then(c => {
     cuarto = c;
-    caja.classList.add('lista');
-    carga.remove();
-    c.lienzo.addEventListener('webglcontextlost', e => { e.preventDefault(); caer('El estudio en 3D se cerró. Escoge una mesa.'); });
-  }).catch(e => { console.warn(e); caer(navigator.onLine ? 'No se pudo abrir el estudio en 3D. Escoge una mesa.' : 'Sin conexión no pude bajar el estudio. Tus mesas sí están.'); });
+    caja.classList.add('lista'); carga.remove();
+    c.lienzo.addEventListener('webglcontextlost', e => { e.preventDefault(); caer('El cuarto en 3D se cerró. Aquí está todo en una lista.'); });
+  }).catch(e => { console.warn(e); caer(navigator.onLine ? 'No se pudo abrir el cuarto en 3D. Aquí está todo en una lista.' : 'Sin conexión no pude bajar el cuarto. Aquí está todo en una lista.'); });
 }
-function caer(texto) {
-  sin3D = true;
-  cuarto = null;
-  frente.hidden = true; pie.hidden = false;
-  avisar(texto);
-  poner();
-}
+function caer(texto) { sin3D = true; cuarto = null; cerca = null; frente.hidden = true; pie.hidden = false; avisar(texto); poner(); }
 
+let turno = 0;
 async function poner() {
-  const lista = await mesas();
-  puestas = lista.slice(0, 2);
-  const n = await cuantoHacer(), u = lista.find(m => m.id === ultima.leer());
+  const mio = ++turno, lista = await mesas(), hechos_ = await hechos();
   nodo.classList.toggle('plano', sin3D);
-  if (sin3D) caja.replaceChildren(h('h1', {}, 'Tus mesas'), ...lista.map(m => h('a', { className: 'boton', href: '#mesa/' + m.id }, m.nombre)));
-  else if (cuarto) { cuarto.nombres(puestas.map(m => m.nombre)); cuarto.ojos(await ojosDaruma()); }
-  pie.replaceChildren(...[!sin3D && !u && pista,
-    h('div', { className: 'fila' }, h('a', { className: 'boton', href: '#cuaderno' }, 'Cuaderno'),
-      h('a', { className: 'boton', href: '#hacer' }, n ? `Por hacer, ${n}` : 'Por hacer'),
-      h('button', { type: 'button', className: 'boton', onclick: () => escogerMesa(poner) }, 'Mesas'),
-      u && h('a', { className: 'boton', href: '#mesa/' + u.id }, 'Seguir en ' + u.nombre))].filter(Boolean));
+  if (sin3D) caja.replaceChildren(h('h1', {}, 'Tu taller'),
+    h('ul', { className: 'lista-mesas' }, lista.map(m => h('li', {}, h('a', { className: 'entrar', href: '#mesa/' + m.id }, h('strong', {}, m.nombre), h('span', { className: 'dato' }, comoVa(m)))))),
+    hechos_.length > 0 && h('details', { open: true }, h('summary', {}, `Lo que has hecho, ${hechos_.length}`), h('ul', { className: 'lista-mesas' }, [...hechos_].reverse().map(d => h('li', {}, h('button', { type: 'button', className: 'entrar', onclick: () => verDaruma(d.id) }, h('strong', {}, d.titulo), h('span', { className: 'dato' }, `${d.tam === 'm' ? 'Mediano' : 'Pequeño'}, ${fechaNota(d.cuando)}`)))))) || '');
+  else if (cuarto) {
+    const viejo = await ojosDaruma(), muro = await misAfiches();
+    if (mio !== turno || !cuarto) return;
+    cuarto.poner({ viejo, grandes: lista.map((m, i) => ({ id: m.id, nombre: m.nombre, trazos: m.trazos || [], terminado: !!m.terminado, kanji: [4, 1, 5, 7, 6, 0, 2, 3][i % 8] })), hechos: hechos_ }, recien.tomar());
+    cuarto.afiches(muro);
+  }
+  const vio = localStorage.getItem('illumi.taller.pista');
+  pie.replaceChildren(...[!sin3D && !vio && pista, acomodar,
+    tira(h('a', { href: '#hacer' }, 'Por hacer'), h('a', { href: '#cuaderno' }, 'Cuaderno'), lista.length ? boton('Proyectos', () => escogerMesa(soltar)) : boton('Proyecto', nuevoProyecto), boton('Hice algo', () => marcarHecho(), 'rojo'))].filter(Boolean));
 }
+caja.addEventListener('pointerup', () => { if (cuarto) { localStorage.setItem('illumi.taller.pista', '1'); setTimeout(() => pista.remove(), 4000); } }, { once: true });
 
 export async function verTaller() {
   if (!sin3D) abrirCuarto().then(poner);
@@ -56,4 +108,4 @@ export async function verTaller() {
   return [h('h1', { className: 'oculto' }, 'Taller'), nodo];
 }
 /** Al entrar y al salir de esta pantalla. */
-export const alMostrar = si => cuarto?.mostrar(si);
+export const alMostrar = si => { if (!si) clearTimeout(pregunta); cuarto?.mostrar(si); };

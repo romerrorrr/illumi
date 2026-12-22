@@ -12,6 +12,7 @@ import { verRuta } from './ruta.js';
 import { verTaller, alMostrar } from './estudio.js';
 import { verMesa, soltarMesa } from './mesa.js';
 import { medidas } from './quieta.js';
+import { verAyuda } from './ayuda.js';
 import './hoja.js';
 
 const $ = s => document.querySelector(s);
@@ -51,6 +52,7 @@ async function verAjustes() {
       h('p', { className: 'frase' }, 'Instalar la app de nuevo'),
       h('p', { className: 'nota' }, 'Copia tu llave, agrega illumi otra vez a la pantalla de inicio y pégala ahí. Tus notas bajan solas.'),
       h('button', { type: 'button', className: 'boton', onclick: copiarLlave }, 'Copiar mi llave')),
+    h('section', { className: 'bloque' }, h('p', { className: 'frase' }, h('a', { href: '#ayuda' }, 'Cómo funciona illumi'))),
     h('p', { className: 'nota' }, 'Pantalla: ' + medidas()),
   ];
 }
@@ -59,7 +61,7 @@ const vacio = () => llave.leer()
   ? [h('h1', {}, estado.error ? 'Sin ' : 'Un ', h('em', {}, estado.error ? 'conexión' : 'momento')), h('p', { className: 'vacio' }, estado.error ? estado.error.message + ' Prueba con otra red y toca Ajustes.' : 'Estoy bajando el feed de hoy.')]
   : [h('h1', {}, 'Conecta ', h('em', {}, 'tu diario')), verLlave()];
 
-/** Mientras se ve la portada, el menú es la barra roja. Después es el piso del estudio. */
+/** Mientras se ve la portada, el menú es la barra roja. Después es el piso del taller. */
 function enPortada() {
   const r = $('.principal')?.getBoundingClientRect();
   document.body.classList.toggle('en-portada', !!r && r.bottom > innerHeight / 2 && r.right > innerWidth / 2);
@@ -80,7 +82,7 @@ async function pintar() {
   const [ruta, marca] = hash.split('~'), [seccion, dato] = ruta.split('/');
   await cargar();
   const nodos = await ({
-    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ojo: verOjo, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
+    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ayuda: verAyuda, ojo: verOjo, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;

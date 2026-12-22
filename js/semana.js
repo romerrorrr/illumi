@@ -10,7 +10,7 @@ const PREGUNTAS = [['sirvio', '¿Qué te sirvió esta semana?'], ['hiciste', '¿
 
 async function sabado() {
   const lista = await mesas(), m = lista.find(x => x.id === ultima.leer()) || lista[0], n = await cuantoHacer();
-  return h('section', { className: 'dia-libre' }, h('h2', {}, 'Sábado de mesa'), h('p', {}, 'Hoy no hay lecturas nuevas. Pon algo sobre la mesa, aunque sea una sola cosa.'),
+  return h('section', { className: 'dia-libre' }, h('h2', {}, 'Sábado libre'), h('p', {}, 'Hoy no hay lecturas nuevas. Si quieres, sigue con algo tuyo.'),
     h('div', { className: 'fila' }, m && h('a', { className: 'boton', href: '#mesa/' + m.id }, 'Abrir ' + m.nombre), n > 0 && h('a', { className: 'lineal', href: '#hacer' }, 'Por hacer')));
 }
 

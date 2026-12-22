@@ -50,15 +50,24 @@ button.entrar{cursor:pointer}
 .carga{position:absolute;inset:auto 24px 50%;text-align:center;color:#E9E8E5}
 .letreros{transition:opacity .3s}
 .yendo .letreros{opacity:0;pointer-events:none}
-.letreros button{position:absolute;left:0;top:0;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:48px;padding:0 18px;border:0;background:#fff;font-weight:700;box-shadow:0 1px 2px rgb(0 0 0/.3),0 12px 20px -10px rgb(0 0 0/.6);cursor:pointer}
-.pie-cuarto,.frente{position:absolute;inset:auto 0 0;display:grid;gap:14px;justify-items:center;padding:0 16px 18px;color:#fff;text-align:center;pointer-events:none}
-.pie-cuarto>*>*,.frente>*>*{pointer-events:auto}
-.pie-cuarto .fila,.frente .fila{gap:10px;flex-wrap:wrap;justify-content:center;max-width:100%}
-.pie-cuarto .boton,.frente .boton{min-height:48px;padding:0 16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* El nombre de cada proyecto: pequeño, para que el cuarto se vea. La zona de toque es más grande que lo que se ve. */
+.letreros button{position:absolute;left:0;top:0;max-width:42vw;padding:5px 9px;border:0;background:#fff;color:var(--tinta);font-weight:700;font-size:14px;line-height:1.25;box-shadow:0 6px 14px -6px rgb(0 0 0/.6);cursor:pointer}
+.letreros button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.letreros button::after{content:"";position:absolute;inset:-9px -8px}
+.pie-cuarto,.frente{position:absolute;inset:auto 0 0;display:grid;gap:12px;justify-items:center;padding:0 16px 16px;color:#fff;text-align:center;pointer-events:none}
+.pie-cuarto>*,.frente>*{pointer-events:auto}
+.pista{pointer-events:none}
+/* Los botones del taller van juntos, en una sola tira. */
+.tira-taller{display:flex;width:100%;max-width:430px;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.3),0 14px 24px -12px rgb(0 0 0/.7)}
+.tira-taller>*{flex:1 1 auto;display:grid;place-items:center;min-height:50px;padding:0 8px;border:0;background:none;color:var(--tinta);font:700 15px/1.2 Manrope,system-ui,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.tira-taller>*+*{box-shadow:inset 1px 0 0 #E3E1DC}
+.tira-taller>.rojo{background:var(--rojo);color:#fff;box-shadow:none}
+.tira-taller>:active{background:#eceae6}.tira-taller>.rojo:active{background:var(--vino)}
+.suelta{min-height:44px;padding:0 14px;border:0;background:rgb(0 0 0/.62);color:#fff;font:700 15px/1 Manrope,system-ui,sans-serif;cursor:pointer}
 .pista,.frente p{font-size:15px;line-height:1.4;max-width:300px;text-shadow:0 1px 3px rgb(0 0 0/.95),0 0 12px rgb(0 0 0/.6)}
 .estudio:has(.yendo:not(.cerca)) .pie-cuarto{visibility:hidden}
 .plano{background:var(--muro)}
-.plano .cuarto{display:grid;align-content:center;justify-items:stretch;gap:14px;padding:80px var(--der) 100px var(--izq);max-width:480px;margin:0 auto;overflow:auto}
+.plano .cuarto{display:grid;align-content:start;justify-items:stretch;gap:14px;padding:80px var(--der) 170px var(--izq);max-width:480px;margin:0 auto;overflow:auto}
 [data-vista=taller]:has(.plano) .barra,[data-vista=taller]:has(.plano) .estado{color:var(--tinta);text-shadow:none}
 
 /* La mesa ocupa toda la pantalla: aquí se trabaja */
@@ -147,3 +156,31 @@ button.entrar{cursor:pointer}
   [data-vista=mesa] .aviso{bottom:60px}
 }
 @media (min-width:900px){.escoger{columns:5}}
+
+/* Tareas y darumas */
+.tarea-hoy{margin:0 0 28px;padding:20px 20px 16px;background:var(--papel);box-shadow:var(--colgada)}
+.tarea-hoy h2{margin:4px 0 12px}
+.tarea-hoy .dato+.lineal,.tarea-hoy>.lineal{text-align:left}
+.tarea-hoy .pasos+.dato{margin-top:14px}
+.tarea-hoy .fila{margin-top:16px;gap:18px}
+.anio{margin:20px 0 30px}
+.anio>p,.anio>ol,.anio>button{margin-top:10px}
+.ver-mas>summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:5px}
+.ver-mas>summary::-webkit-details-marker{display:none}
+.ver-mas[open]>summary{margin-bottom:12px}
+.hecho{display:grid;gap:12px}
+.hecho input[type=text]{width:100%;font-size:19px}
+.hecho textarea{width:100%;resize:none;font-size:17px;line-height:1.45}
+.hecho .chips{margin:0}
+.hecho .boton{justify-self:start;margin-top:6px}
+.ficha-daruma{display:grid;gap:12px;justify-items:start}
+.ficha-daruma .foto{display:block;width:100%}
+.ficha-daruma .foto img{display:block;width:100%;max-height:46dvh;object-fit:contain;object-position:left}
+.ficha-daruma .apunte{white-space:pre-wrap;overflow-wrap:anywhere}
+.frente p strong{font-size:19px}
+@media (orientation:landscape) and (max-height:540px){.pie-cuarto .pista{display:none}}
+.letreros .recien{position:absolute;left:0;top:0;max-width:60vw;padding:7px 12px;background:var(--rojo);color:#fff;font-weight:700;font-size:15px;line-height:1.25;pointer-events:none;animation:asoma .3s .5s backwards}
+@keyframes asoma{from{opacity:0}}
+.hecho .tira{margin-inline:0}
+.hecho .tira .foto img{height:150px}
+@media (orientation:landscape) and (max-height:540px){.pie-cuarto,.frente{justify-items:end}.tira-taller{max-width:360px}.tira-taller>*{min-height:44px;font-size:14px}.frente p{text-align:right}}
