@@ -1,15 +1,14 @@
 // Todo lo que la app sabe vive primero en el celular, en IndexedDB.
 let abierta;
 const abrir = () => abierta ??= new Promise((si, no) => {
-  const r = indexedDB.open('illumi', 1);
+  const r = indexedDB.open('illumi', 2);
   r.onupgradeneeded = () => {
     // dias: el feed. notas y gustos: lo de rom. archivos: imágenes y videos por ruta.
-    r.result.createObjectStore('dias', { keyPath: 'fecha' });
-    r.result.createObjectStore('notas', { keyPath: 'id' });
-    r.result.createObjectStore('gustos', { keyPath: 'id' });
-    r.result.createObjectStore('archivos', { keyPath: 'ruta' });
+    // hilos: por dónde rom quiere seguir después de cada referente. retos: uno por semana.
+    const tablas = { dias: 'fecha', notas: 'id', gustos: 'id', archivos: 'ruta', hilos: 'id', retos: 'id' };
+    for (const [t, keyPath] of Object.entries(tablas)) if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t, { keyPath });
   };
-  r.onsuccess = () => si(r.result);
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); abierta = null; }; si(r.result); };
   r.onerror = () => no(r.error);
 });
 

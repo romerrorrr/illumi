@@ -8,14 +8,14 @@ const RECIENTE = 2 * 60 * 1000;
 
 export const estado = { andando: false, error: null, ultima: +localStorage.getItem('illumi.ultima') || 0 };
 export const rutasDe = dia => [
-  dia.principal.imagen, ...dia.principal.lectura.map(s => s.imagen), ...dia.extras.map(e => e.imagen),
+  dia.principal.imagen, ...(dia.principal.cartas || []).map(c => c.imagen), ...dia.principal.lectura.map(s => s.imagen), ...dia.extras.map(e => e.imagen),
 ].filter(Boolean).map(i => 'feed/img/' + i.archivo);
 
 const oyentes = new Set();
 export const alCambiar = f => oyentes.add(f);
 const contar = que => oyentes.forEach(f => f(que));
 
-export const pendientes = async () => [...await todos('notas'), ...await todos('gustos')].filter(x => x.pendiente).length;
+export const pendientes = async () => [...await todos('notas'), ...await todos('gustos'), ...await todos('hilos')].filter(x => x.pendiente).length;
 
 /** Lo que va a GitHub, sin los datos que solo usa el celular. */
 const limpio = ({ id, pendiente, version, sha, subida, borrada, ...resto }) => resto;
@@ -37,7 +37,7 @@ async function subir(tabla) {
       }
       for (const r of cosa.sobran || []) await borrar(r, 'Quitar archivo');
       const { sobran, ...datos } = limpio(cosa);
-      sha = await escribir(ruta, datos, tabla === 'notas' ? 'Nota' : 'Me gusta', cosa.sha);
+      sha = await escribir(ruta, datos, { notas: 'Nota', gustos: 'Me gusta', hilos: 'Hilo escogido' }[tabla], cosa.sha);
     }
     // Si rom la cambió mientras subía, queda pendiente para la próxima vuelta.
     const ahora = await uno(tabla, cosa.id);
@@ -102,10 +102,13 @@ export async function sincronizar() {
       otra = false;
       await subir('gustos');
       await subir('notas');
+      await subir('hilos');
       const arbol = await listar();
       await bajarDias(arbol);
       await bajarTabla('gustos', arbol);
       await bajarTabla('notas', arbol);
+      await bajarTabla('hilos', arbol);
+      await bajarTabla('retos', arbol);
       contar('datos');
       await bajarArchivos(arbol);
     } while (otra);

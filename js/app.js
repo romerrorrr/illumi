@@ -3,6 +3,7 @@ import { estado, alCambiar, sincronizar, pendientes, anotar } from './sincro.js'
 import { h } from './util.js';
 import { verFeed, verLectura, verGustos } from './feed.js';
 import { verCuaderno } from './cuaderno.js';
+import { verCartas } from './cartas.js';
 import './hoja.js';
 
 const $ = s => document.querySelector(s);
@@ -46,15 +47,15 @@ async function pintar() {
   const hash = location.hash.slice(1) || 'feed';
   const [seccion, dato] = hash.split('/');
   const nodos = await ({
-    leer: () => verLectura(dato), gustos: verGustos, cuaderno: verCuaderno, ajustes: verAjustes,
+    ver: () => verCartas(dato), leer: () => verLectura(dato), gustos: verGustos, cuaderno: verCuaderno, ajustes: verAjustes,
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
   const alto = scrollY;
   vista.replaceChildren(...nodos.filter(Boolean));
-  vista.dataset.vista = seccion;
+  document.body.dataset.vista = seccion;
   for (const a of document.querySelectorAll('[data-seccion]')) {
-    const aqui = a.dataset.seccion === (['leer', 'gustos'].includes(seccion) ? 'feed' : seccion);
+    const aqui = a.dataset.seccion === (['ver', 'leer', 'gustos'].includes(seccion) ? 'feed' : seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
   scrollTo(0, cambio ? (posiciones.get(hash) || 0) : alto);
@@ -68,7 +69,10 @@ addEventListener('hashchange', pintar);
 
 const escribiendo = () => vista.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
 let espera, falta = false;
-const repintar = () => { clearTimeout(espera); espera = setTimeout(() => { if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
+const repintar = () => {
+  // Las tarjetas no se vuelven a pintar mientras alguien las recorre.
+  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas')) return;
+  clearTimeout(espera); espera = setTimeout(() => { if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
 vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(); }, 300));
 
 alCambiar(async que => {

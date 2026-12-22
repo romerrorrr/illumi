@@ -2,8 +2,9 @@ import { todos, uno, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, mono, fechaDia, avisar } from './util.js';
 import { abrirHoja } from './hoja.js';
+import { reto } from './reto.js';
 
-const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
+export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
 const enlace = (url, texto) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texto);
 const ficha = r => mono(`${r.autor}, ${r.anio}`);
 export const minutos = p => Math.max(1, Math.round(p.lectura.flatMap(s => s.parrafos).join(' ').split(/\s+/).length / 180));
@@ -15,7 +16,7 @@ export async function imagen(img, clase = '') {
 }
 
 /** El like y su porqué. */
-async function gusto(r) {
+export async function gusto(r) {
   const caja = h('div', { className: 'gusto' });
   const pintar = async () => {
     const g = await uno('gustos', r.id);
@@ -61,11 +62,12 @@ export async function verFeed(fecha) {
   return [
     h('div', { className: 'numero mono' }, h('span', {}, h('b', {}, 'Nº ' + (lista.length - n)), ' ' + fechaDia(d.fecha)), h('a', { href: '#gustos' }, 'Lo que te gustó')),
     h('article', { className: 'principal' },
-      h('a', { className: 'abrir', href: '#leer/' + p.id }, await imagen(p.imagen, 'ancha')),
+      h('a', { className: 'abrir', href: (p.cartas ? '#ver/' : '#leer/') + p.id }, await imagen(p.imagen, 'ancha')),
       ficha(p),
       h('h1', {}, p.titulo),
       h('p', { className: 'entrada' }, p.entrada),
-      h('a', { className: 'boton', href: '#leer/' + p.id }, `Leer, ${minutos(p)} min`)),
+      p.cartas ? h('a', { className: 'boton', href: '#ver/' + p.id }, 'Empezar, 3 min') : h('a', { className: 'boton', href: '#leer/' + p.id }, `Leer, ${minutos(p)} min`)),
+    n === 0 && await reto(),
     ...await Promise.all(d.extras.map(async e => h('article', { className: 'extra' },
       e.fuera && mono(h('b', {}, 'Fuera de tu zona')),
       await imagen(e.imagen),
@@ -99,7 +101,7 @@ export async function verLectura(id) {
 }
 
 export async function verGustos() {
-  const refs = new Map((await dias()).flatMap(d => [[d.principal.id, { r: d.principal, ir: '#leer/' + d.principal.id }], ...d.extras.map(e => [e.id, { r: e, ir: '#feed/' + d.fecha }])]));
+  const refs = new Map((await dias()).flatMap(d => [[d.principal.id, { r: d.principal, ir: (d.principal.cartas ? '#ver/' : '#leer/') + d.principal.id }], ...d.extras.map(e => [e.id, { r: e, ir: '#feed/' + d.fecha }])]));
   const gustos = (await todos('gustos')).filter(g => !g.borrada).sort((a, b) => b.cuando.localeCompare(a.cuando));
   return [
     h('p', { className: 'volver' }, h('a', { href: '#feed' }, 'Volver al feed')),

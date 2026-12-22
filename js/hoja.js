@@ -26,15 +26,16 @@ async function achicar(archivo) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export async function abrirHoja({ nota, ref } = {}) {
+export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra } = {}) {
   const creada = nota?.creada || new Date().toISOString();
   const id = nota?.id || nuevoId(creada);
   let archivos = [...(nota?.archivos || [])];
   const nuevos = [];
   let guardada = false;
 
-  const campo = h('textarea', { id: 'texto', rows: 7, value: nota ? nota.texto : (ref ? '' : localStorage.getItem(BORRADOR) || ''), placeholder: 'Aunque sea mala. Usa #etiquetas si quieres.' });
-  if (!nota && !ref) campo.addEventListener('input', () => localStorage.setItem(BORRADOR, campo.value));
+  const campo = h('textarea', { id: 'texto', rows: 7, value: nota ? nota.texto : inicial ?? (ref ? '' : localStorage.getItem(BORRADOR) || ''), placeholder: 'Aunque sea mala. Usa #etiquetas si quieres.' });
+  const suelta = !nota && !ref && inicial == null;
+  if (suelta) campo.addEventListener('input', () => localStorage.setItem(BORRADOR, campo.value));
   const mensaje = h('p', { role: 'status', className: 'nota' });
   const tira = h('div', { className: 'tira' });
   const pintar = async () => tira.replaceChildren(...await Promise.all(archivos.map(async a => {
@@ -78,16 +79,16 @@ export async function abrirHoja({ nota, ref } = {}) {
     guardada = true;
     const sobran = (nota?.archivos || []).filter(a => !archivos.some(b => b.ruta === a.ruta)).map(a => a.ruta);
     await anotar('notas', {
-      ...nota, id, texto, creada, archivos, ref: nota ? nota.ref : ref,
+      ...nota, ...extra, id, texto, creada, archivos, ref: nota ? nota.ref : ref,
       ...(nota && { editada: new Date().toISOString() }),
       ...((sobran.length || nota?.sobran) && { sobran: [...(nota?.sobran || []), ...sobran] }),
     });
-    if (!nota && !ref) localStorage.removeItem(BORRADOR);
+    if (suelta) localStorage.removeItem(BORRADOR);
     cerrar();
     avisar('Guardado en tu cuaderno.');
   } },
   h('div', { className: 'fila separada' }, h('button', { type: 'button', className: 'lineal', onclick: cerrar }, 'Cerrar'), h('button', { type: 'submit', className: 'boton' }, 'Guardar')),
-  h('label', { htmlFor: 'texto', className: 'frase' }, nota ? 'Editar nota' : ref ? `¿Qué le robas a ${ref.titulo}?` : 'Una idea'),
+  h('label', { htmlFor: 'texto', className: 'frase' }, titulo || (nota ? 'Editar nota' : ref ? `¿Qué le robas a ${ref.titulo}?` : 'Una idea')),
   campo, tira,
   h('div', { className: 'fila separada' }, h('label', { className: 'adjuntar' }, elegir, 'Foto o video'),
     nota && h('button', { type: 'button', className: 'lineal', onclick: async () => {

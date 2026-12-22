@@ -1,0 +1,72 @@
+// El referente del día en tarjetas: una idea por pantalla, preguntas para adivinar y algo para probar.
+import { uno } from './almacen.js';
+import { anotar } from './sincro.js';
+import { h, mono, avisar } from './util.js';
+import { abrirHoja } from './hoja.js';
+import { dias, imagen, gusto, minutos } from './feed.js';
+
+const guardar = (texto, p) => async () => {
+  const creada = new Date().toISOString();
+  const nota = { id: creada.replace(/\D/g, '').slice(0, 17), texto, creada, archivos: [], ref: { id: p.id, titulo: p.titulo } };
+  await anotar('notas', nota);
+  avisar('Guardado en tu cuaderno.', { texto: 'Deshacer', hacer: () => anotar('notas', { ...nota, borrada: true }) });
+};
+
+function pregunta(c) {
+  const respuesta = h('p', { className: 'respuesta', role: 'status' });
+  const botones = c.opciones.map((o, i) => h('button', { type: 'button', onclick: () => {
+    botones.forEach((b, j) => {
+      b.disabled = true;
+      if (j === c.correcta) b.classList.add('esta');
+    });
+    botones[i].classList.add('escogida');
+    respuesta.textContent = c.respuesta;
+  } }, o));
+  return [h('h2', {}, c.titulo), h('div', { className: 'opciones' }, botones), respuesta];
+}
+
+async function hilos(p) {
+  const ya = await uno('hilos', p.id);
+  const botones = p.hilos.map(t => h('button', { type: 'button', 'aria-pressed': String(ya?.hilo === t), onclick: async () => {
+    const antes = await uno('hilos', p.id);
+    await anotar('hilos', { ...antes, id: p.id, hilo: t, cuando: new Date().toISOString() });
+    botones.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === t)));
+    avisar('Listo. Lo sigo en los próximos días.');
+  } }, t));
+  return h('div', { className: 'opciones' }, botones);
+}
+
+const contenido = {
+  imagen: c => [h('h2', {}, c.titulo), h('p', {}, c.texto)],
+  idea: c => [h('h2', { className: 'grande' }, c.titulo), h('p', {}, c.texto)],
+  pregunta,
+};
+
+export async function verCartas(id) {
+  const d = (await dias()).find(x => x.principal.id === id);
+  if (!d?.principal.cartas) return null;
+  const p = d.principal, total = p.cartas.length + 2;
+  const paso = n => mono(h('b', {}, String(n).padStart(2, '0')), ' / ' + String(total).padStart(2, '0') + (n === 1 ? ', desliza' : ''));
+
+  const cartas = await Promise.all(p.cartas.map(async (c, i) => h('section', { className: 'carta ' + c.tipo },
+    c.imagen && await imagen(c.imagen),
+    h('div', { className: 'dice' }, contenido[c.tipo](c)),
+    h('div', { className: 'fila separada' }, paso(i + 1),
+      h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p) }, 'Guardar')))));
+
+  const prueba = h('section', { className: 'carta papel' },
+    h('div', { className: 'dice' }, h('p', { className: 'riso' }, p.prueba.titulo), h('ol', {}, p.prueba.pasos.map(t => h('li', {}, t))),
+      h('div', { className: 'fila' },
+        h('button', { type: 'button', className: 'boton', onclick: () => abrirHoja({ titulo: '¿Qué salió?', texto: '', ref: { id: p.id, titulo: p.titulo }, extra: { etapa: 'prueba' } }) }, 'Ya lo hice'),
+        h('button', { type: 'button', className: 'lineal', onclick: guardar(`Para probar: ${p.prueba.titulo}\n${p.prueba.pasos.join('\n')}`, p) }, 'Para después'))),
+    paso(total - 1));
+
+  const cierre = h('section', { className: 'carta cierre' },
+    h('div', { className: 'dice' }, h('h2', {}, '¿Qué hilo seguimos?'), await hilos(p), await gusto(p),
+      h('p', {}, h('a', { href: '#leer/' + p.id }, `Leer la historia completa, ${minutos(p)} min`)),
+      h('p', {}, h('a', { href: '#feed/' + d.fecha }, 'Ver los dos extras'))),
+    paso(total));
+
+  return [h('h1', { className: 'oculto' }, p.titulo), h('a', { className: 'cerrar', href: '#feed/' + d.fecha }, 'Cerrar'),
+    h('div', { className: 'cartas', tabIndex: 0, 'aria-label': p.titulo }, cartas, prueba, cierre)];
+}
