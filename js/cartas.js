@@ -3,7 +3,7 @@ import { uno } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, avisar } from './util.js';
 import { abrirHoja } from './hoja.js';
-import { dias, imagen, gusto, minutos } from './feed.js';
+import { dias, imagen, gusto, llegada, minutos } from './feed.js';
 
 const guardar = (texto, p, img) => async () => {
   const creada = new Date().toISOString();
@@ -63,7 +63,7 @@ export async function verCartas(id) {
 
   const cierre = h('section', { className: 'carta cierre' },
     h('div', { className: 'dice' }, h('div', { className: 'hilos' }, h('h2', {}, '¿Qué hilo seguimos?'), await hilos(p)),
-      h('div', { className: 'despues' }, await gusto(p),
+      h('div', { className: 'despues' }, await gusto(p), await llegada(p),
         h('p', {}, h('a', { href: '#leer/' + p.id }, `Leer la historia completa, ${minutos(p)} min`)),
         h('p', {}, h('a', { href: '#feed/' + d.fecha }, 'Ver los dos extras')))),
     paso(total));

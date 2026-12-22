@@ -5,6 +5,8 @@ import { abrirHoja } from './hoja.js';
 import { reto } from './reto.js';
 import { dibujar } from './dibujo.js';
 import { foto } from './marcas.js';
+import { invitacion } from './ojo.js';
+import { rutaDe, deRuta, repaso } from './ruta.js';
 
 export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
 const enlace = (url, texto) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texto);
@@ -47,6 +49,27 @@ export async function imagen(img, clase = '', de) {
   const src = await urlDe('feed/img/' + img.archivo);
   const caja = h('button', { type: 'button', className: 'marco', style: `aspect-ratio:${img.ancho}/${img.alto}`, 'aria-label': 'Ver completa: ' + img.pie, onclick: () => src && ver(src, img.pie, de && { de, archivo: img.archivo }) }, src ? h('img', { src, alt: img.pie }) : null);
   return h('figure', { className: clase }, caja, h('figcaption', {}, img.pie));
+}
+
+/** Por qué llegó hoy, y cómo pedir más o menos de eso. */
+export async function llegada(r) {
+  const caja = h('div', { className: 'llegada' });
+  const pintar = async () => {
+    const s = await uno('senales', r.id) || {};
+    const poner = async cambio => { await anotar('senales', { ...await uno('senales', r.id), id: r.id, titulo: r.titulo, cuando: new Date().toISOString(), ...cambio }); await pintar(); };
+    const boton = (texto, si, cambio, dice) => h('button', { type: 'button', 'aria-pressed': String(si), onclick: async e => {
+      const n = [...e.currentTarget.parentNode.children].indexOf(e.currentTarget);
+      await poner(cambio);
+      caja.querySelectorAll('.pedir button')[n].focus({ preventScroll: true });
+      if (!si) avisar(dice);
+    } }, texto);
+    caja.replaceChildren(...[r.llega && dato('Llegó porque ' + r.llega), h('div', { className: 'pedir' },
+      boton('Más así', s.pedido === 'mas', { pedido: s.pedido === 'mas' ? null : 'mas' }, 'Listo. Busco más por ahí.'),
+      boton('Menos así', s.pedido === 'menos', { pedido: s.pedido === 'menos' ? null : 'menos' }, 'Listo. Verás menos de esto.'),
+      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco cosas menos conocidas.'))].filter(Boolean));
+  };
+  await pintar();
+  return caja;
 }
 
 /** El like y su porqué. */
@@ -101,7 +124,9 @@ export async function verFeed(fecha) {
       h('a', { className: 'mirar', href: ir, tabIndex: -1, 'aria-hidden': 'true' }, await portada(p)),
       h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
+    await rutaDe(d),
     await alrededor(p),
+    n === 0 && await invitacion(),
     n === 0 && await reto(),
     ...await Promise.all(d.extras.map(async e => {
       const src = await urlDe('feed/img/' + e.imagen.archivo);
@@ -109,8 +134,9 @@ export async function verFeed(fecha) {
         h('button', { type: 'button', className: 'mirar', 'aria-label': 'Ver completa: ' + e.imagen.pie, onclick: () => src && ver(src, e.imagen.pie, { de: e, archivo: e.imagen.archivo }) }, await portada(e)),
         h('div', { className: 'cedula' }, h('h2', {}, e.titulo), dato(`${e.autor}, ${e.anio}`), dato(e.medio), e.fuera && dato('Fuera de tu zona'),
         h('details', {}, h('summary', {}, 'Qué es esto'), h('p', {}, e.texto), h('p', {}, enlace(e.url, e.enlace))),
-        await gusto(e)));
+        await gusto(e), await llegada(e)));
     })),
+    repaso(d),
     lista.length > 1 && h('section', { className: 'antes' }, dato('Otros días'), h('ul', {}, lista.filter(x => x !== d).map(x =>
       h('li', {}, h('a', { href: '#feed/' + x.fecha }, h('span', { className: 'dato' }, fechaDia(x.fecha)), x.principal.titulo))))),
   ];
@@ -129,7 +155,7 @@ export async function verLectura(id) {
       ...(await Promise.all(p.lectura.map(async s => [
         h('h2', {}, s.titulo), s.imagen && await imagen(s.imagen, '', p), ...s.parrafos.map(t => h('p', {}, t))]))).flat(),
       h('aside', { className: 'papel' }, dato('Para probar'), h('p', { className: 'frase' }, p.robar)),
-      await gusto(p),
+      await gusto(p), await llegada(p), await deRuta(d),
       h('section', { className: 'enlaces' }, dato('Para ver'), h('ul', {}, p.ver.map(v => h('li', {}, enlace(v.url, v.texto)))),
         dato('De dónde salió esto'), h('ul', {}, p.fuentes.map(v => h('li', {}, enlace(v.url, v.texto)))))),
   ];

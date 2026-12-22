@@ -5,6 +5,8 @@ import { verFeed, verLectura } from './feed.js';
 import { verCuaderno, verIndice, alAbrir } from './cuaderno.js';
 import { verPared, alColgar, enMano } from './pared.js';
 import { verCartas } from './cartas.js';
+import { verOjo } from './ojo.js';
+import { verRuta } from './ruta.js';
 import './hoja.js';
 
 const $ = s => document.querySelector(s);
@@ -63,7 +65,7 @@ async function pintar() {
   const hash = location.hash.slice(1) || 'feed';
   const [seccion, dato] = hash.split('/');
   const nodos = await ({
-    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: verPared, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes,
+    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: verPared, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ojo: verOjo, ruta: () => verRuta(dato),
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
@@ -71,7 +73,7 @@ async function pintar() {
   vista.replaceChildren(...nodos.filter(Boolean));
   document.body.dataset.vista = seccion;
   for (const a of document.querySelectorAll('[data-seccion]')) {
-    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', indice: 'cuaderno' }[seccion] || seccion);
+    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', ruta: 'feed', indice: 'cuaderno' }[seccion] || seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
   if (seccion === 'cuaderno') alAbrir(cambio);
@@ -96,7 +98,7 @@ const escribiendo = () => vista.contains(document.activeElement) && /^(TEXTAREA|
 let espera, falta = false;
 const repintar = () => {
   // Las tarjetas no se vuelven a pintar mientras alguien las recorre.
-  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas')) return;
+  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas') || ultimoHash === 'ojo' && vista.querySelector('.ojo')) return;
   clearTimeout(espera); espera = setTimeout(() => { if (enMano()) return repintar(); if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
 vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(); }, 300));
 

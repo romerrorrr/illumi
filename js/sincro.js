@@ -15,7 +15,7 @@ const oyentes = new Set();
 export const alCambiar = f => oyentes.add(f);
 const contar = que => oyentes.forEach(f => f(que));
 
-export const pendientes = async () => [...await todos('notas'), ...await todos('gustos'), ...await todos('hilos')].filter(x => x.pendiente).length;
+export const pendientes = async () => [...await todos('notas'), ...await todos('gustos'), ...await todos('hilos'), ...await todos('senales')].filter(x => x.pendiente).length;
 
 /** Lo que va a GitHub, sin los datos que solo usa el celular. */
 const limpio = ({ id, pendiente, version, sha, subida, borrada, ...resto }) => resto;
@@ -37,7 +37,7 @@ async function subir(tabla) {
       }
       for (const r of cosa.sobran || []) await borrar(r, 'Quitar archivo');
       const { sobran, ...datos } = limpio(cosa);
-      sha = await escribir(ruta, datos, { notas: 'Nota', gustos: 'Me gusta', hilos: 'Hilo escogido' }[tabla], cosa.sha);
+      sha = await escribir(ruta, datos, { notas: 'Nota', gustos: 'Me gusta', hilos: 'Hilo escogido', senales: 'Señal' }[tabla], cosa.sha);
     }
     // Si rom la cambió mientras subía, queda pendiente para la próxima vuelta.
     const ahora = await uno(tabla, cosa.id);
@@ -84,7 +84,8 @@ async function bajarArchivos(arbol) {
   const tengo = new Set(await claves('archivos'));
   const dias = (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const notas = (await todos('notas')).filter(n => !n.borrada);
-  for (const ruta of [...dias.flatMap(rutasDe), ...notas.flatMap(n => (n.archivos || []).map(a => a.ruta))]) {
+  const ojo = (await todos('ojo')).flatMap(o => o.imagenes.map(i => 'ojo/img/' + i.archivo));
+  for (const ruta of [...dias.flatMap(rutasDe), ...notas.flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;
     await poner('archivos', { ruta, tipo: tipoDe(ruta), datos: await bajar(arbol.get(ruta)), subido: true });
     contar('datos');
@@ -103,12 +104,16 @@ export async function sincronizar() {
       await subir('gustos');
       await subir('notas');
       await subir('hilos');
+      await subir('senales');
       const arbol = await listar();
       await bajarDias(arbol);
       await bajarTabla('gustos', arbol);
       await bajarTabla('notas', arbol);
       await bajarTabla('hilos', arbol);
       await bajarTabla('retos', arbol);
+      await bajarTabla('senales', arbol);
+      await bajarTabla('rutas', arbol);
+      await bajarTabla('ojo', arbol);
       contar('datos');
       await bajarArchivos(arbol);
     } while (otra);
