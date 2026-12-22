@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>illumi</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0D0C0B">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,69 +17,17 @@
 </head>
 <body>
 <header class="barra">
-  <p class="logo"><img src="iconos/simbolo.svg" alt="" width="34" height="27">ILLUMI</p>
-  <p class="mono" id="reloj"></p>
+  <a class="logo" href="#feed"><img src="iconos/simbolo.svg" alt="" width="30" height="24">ILLUMI</a>
+  <a class="mono estado" href="#ajustes" id="estado">Ajustes</a>
 </header>
-<main>
-  <h1>Antes de construir, <em>probemos la luz.</em></h1>
-  <p class="intro">Cuatro pruebas cortas para saber si illumi funciona bien en tu celular y desde donde estás.</p>
-
-  <section id="p-icono" data-prueba="icono">
-    <h2 class="mono"><b>01</b> Ícono <span class="estado"></span></h2>
-    <div class="cuerpo">
-      <p class="frase">Pon illumi en tu pantalla principal.</p>
-      <div id="como"></div>
-      <button class="lineal" id="seguir" type="button">Seguir sin instalar</button>
-    </div>
-    <p class="hecho">illumi abre como una app.</p>
-  </section>
-
-  <section id="p-conexion" data-prueba="conexion">
-    <h2 class="mono"><b>02</b> Conexión <span class="estado"></span></h2>
-    <div class="cuerpo">
-      <p class="frase">Conecta tu diario privado.</p>
-      <form id="f-llave">
-        <label for="llave">Pega la llave que creaste en GitHub</label>
-        <input id="llave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_">
-        <p class="nota">Se queda en este celular. No la mandes por chat.</p>
-        <button class="boton" type="submit">Conectar</button>
-      </form>
-    </div>
-    <p class="mensaje" role="status" id="m-conexion"></p>
-    <div class="fila" id="con-llave" hidden><button class="lineal" id="repetir" type="button">Medir otra vez</button><button class="lineal" id="olvidar" type="button">Quitar la llave</button></div>
-  </section>
-
-  <section id="p-nota" data-prueba="nota">
-    <h2 class="mono"><b>03</b> Nota <span class="estado"></span></h2>
-    <div class="cuerpo siempre">
-      <p class="frase">Escribe la primera idea.</p>
-      <form id="f-nota">
-        <label for="nota">Lo que sea, aunque sea malo</label>
-        <textarea id="nota" rows="4"></textarea>
-        <button class="boton" type="submit">Guardar</button>
-      </form>
-      <p class="mensaje" role="status" id="m-nota"></p>
-      <ul id="notas"></ul>
-    </div>
-  </section>
-
-  <section id="p-aviso" data-prueba="aviso">
-    <h2 class="mono"><b>04</b> Aviso <span class="estado"></span></h2>
-    <div class="cuerpo siempre">
-      <p class="frase">Recibe un aviso de prueba.</p>
-      <p>Al tocar el botón, cierra illumi y espera un par de minutos.</p>
-      <button class="boton" id="avisar" type="button">Mandarme un aviso</button>
-      <button class="lineal" id="llego" type="button" hidden>Sí me llegó</button>
-    </div>
-    <p class="mensaje" role="status" id="m-aviso"></p>
-  </section>
-
-  <section class="papel" id="final" hidden>
-    <p class="riso">Hay luz.</p>
-    <p>Las cuatro pruebas pasaron. Lo siguiente es el feed.</p>
-    <p class="sello">Prueba 01 superada</p>
-  </section>
-</main>
+<main id="vista" tabindex="-1"></main>
+<nav class="menu" aria-label="Secciones">
+  <a href="#feed" data-seccion="feed">Feed</a>
+  <button type="button" id="nueva">Anotar</button>
+  <a href="#cuaderno" data-seccion="cuaderno">Cuaderno</a>
+</nav>
+<dialog id="hoja" aria-label="Anotar"></dialog>
+<p class="aviso" role="status" id="aviso"></p>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,138 +1,97 @@
-import { llave, medir, escribir } from './diario.js';
-import { sePuede, pedirAviso } from './aviso.js';
+import { llave } from './diario.js';
+import { estado, alCambiar, sincronizar, pendientes, anotar } from './sincro.js';
+import { h } from './util.js';
+import { verFeed, verLectura, verGustos } from './feed.js';
+import { verCuaderno } from './cuaderno.js';
+import './hoja.js';
 
 const $ = s => document.querySelector(s);
-const leer = (k, si) => { try { return JSON.parse(localStorage.getItem('illumi.' + k)) ?? si; } catch { return si; } };
-const guardar = (k, v) => localStorage.setItem('illumi.' + k, JSON.stringify(v));
+const vista = $('#vista');
 
-const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const pruebas = leer('pruebas', {});
-let notas = leer('notas', []);
-let subiendo = false;
+function verLlave() {
+  const campo = h('input', { id: 'llave', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'github_pat_' });
+  return h('form', { onsubmit: e => {
+    e.preventDefault();
+    if (!campo.value.trim()) return campo.focus();
+    llave.guardar(campo.value.trim());
+    location.hash = '#feed';
+    pintar();
+    sincronizar();
+  } }, h('label', { htmlFor: 'llave' }, 'Pega la llave que creaste en GitHub'), campo,
+  h('p', { className: 'nota' }, 'Se queda en este celular. No la mandes por chat.'),
+  h('button', { className: 'boton', type: 'submit' }, 'Conectar'));
+}
 
-function pintar() {
-  pruebas.icono = instalada;
-  pruebas.nota = notas.some(n => n.subida);
-  for (const s of document.querySelectorAll('[data-prueba]')) {
-    const ok = !!pruebas[s.dataset.prueba];
-    s.classList.toggle('lista', ok);
-    s.querySelector('.estado').textContent = ok ? 'Listo' : 'Falta';
+async function verAjustes() {
+  const n = await pendientes();
+  const cuando = estado.ultima ? new Date(estado.ultima).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : null;
+  return [
+    h('h1', {}, 'Ajustes'),
+    h('section', { className: 'bloque' },
+      h('p', { className: 'frase' }, estado.andando ? 'Poniéndose al día…' : estado.error ? estado.error.message : cuando ? 'Todo al día.' : 'Sin conectar.'),
+      cuando && h('p', { className: 'nota' }, 'Última vez: ' + cuando),
+      n > 0 && h('p', { className: 'nota' }, n === 1 ? 'Hay 1 cosa guardada en el celular por subir.' : `Hay ${n} cosas guardadas en el celular por subir.`),
+      llave.leer() && h('button', { type: 'button', className: 'boton', disabled: estado.andando, onclick: sincronizar }, 'Actualizar')),
+    h('section', { className: 'bloque' }, h('p', { className: 'frase' }, llave.leer() ? 'Cambiar la llave' : 'Conecta tu diario'), verLlave()),
+  ];
+}
+
+const vacio = () => llave.leer()
+  ? [h('h1', {}, estado.error ? 'Sin ' : 'Un ', h('em', {}, estado.error ? 'conexión' : 'momento')), h('p', { className: 'vacio' }, estado.error ? estado.error.message + ' Prueba con otra red y toca Ajustes.' : 'Estoy bajando el feed de hoy.')]
+  : [h('h1', {}, 'Conecta ', h('em', {}, 'tu diario')), verLlave()];
+
+let ultimoHash, turno = 0;
+async function pintar() {
+  const mio = ++turno;
+  const hash = location.hash.slice(1) || 'feed';
+  const [seccion, dato] = hash.split('/');
+  const nodos = await ({
+    leer: () => verLectura(dato), gustos: verGustos, cuaderno: verCuaderno, ajustes: verAjustes,
+  }[seccion] || (() => verFeed(dato)))() || vacio();
+  if (mio !== turno) return;
+  const cambio = hash !== ultimoHash;
+  const alto = scrollY;
+  vista.replaceChildren(...nodos.filter(Boolean));
+  vista.dataset.vista = seccion;
+  for (const a of document.querySelectorAll('[data-seccion]')) {
+    const aqui = a.dataset.seccion === (['leer', 'gustos'].includes(seccion) ? 'feed' : seccion);
+    aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
-  $('#con-llave').hidden = !llave.leer();
-  $('#final').hidden = !['icono', 'conexion', 'nota', 'aviso'].every(k => pruebas[k]);
-  $('#llego').hidden = !pruebas.avisoPedido || !!pruebas.aviso;
-  $('#notas').replaceChildren(...notas.slice().reverse().map(n => {
-    const li = document.createElement('li'), e = document.createElement('span');
-    li.textContent = n.texto;
-    e.className = 'mono';
-    e.textContent = n.subida ? 'En tu diario' : 'Guardada en el celular, falta subirla';
-    li.append(e);
-    return li;
-  }));
+  scrollTo(0, cambio ? (posiciones.get(hash) || 0) : alto);
+  if (cambio && ultimoHash !== undefined) vista.focus({ preventScroll: true });
+  ultimoHash = hash;
+}
+// Al volver de una lectura, el feed queda donde estaba.
+const posiciones = new Map();
+addEventListener('scroll', () => { if (ultimoHash === (location.hash.slice(1) || 'feed') && !ultimoHash.startsWith('leer')) posiciones.set(ultimoHash, scrollY); }, { passive: true });
+addEventListener('hashchange', pintar);
+
+const escribiendo = () => vista.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+let espera, falta = false;
+const repintar = () => { clearTimeout(espera); espera = setTimeout(() => { if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
+vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(); }, 300));
+
+alCambiar(async que => {
+  const n = await pendientes();
+  $('#estado').textContent = estado.andando ? 'Al día…' : estado.error ? 'Sin conexión' : n ? n + ' por subir' : 'Ajustes';
+  if (que === 'datos' || ultimoHash === 'ajustes' || vista.querySelector('.vacio')) repintar();
+});
+
+/* Lo que quedó de la prueba en el celular. */
+async function mudar() {
+  for (const n of JSON.parse(localStorage.getItem('illumi.notas') || '[]')) if (!n.subida) await anotar('notas', { id: n.id, texto: n.texto, creada: n.creada });
+  for (const k of ['notas', 'pruebas', 'sinInstalar']) localStorage.removeItem('illumi.' + k);
 }
 
-/* 01 · Ícono */
-$('#como').innerHTML = esIphone
-  ? '<ol><li>Abre esta página en Safari.</li><li>Toca Compartir y luego <b>Agregar a inicio</b>.</li><li>Abre illumi desde el ícono nuevo y sigue ahí.</li></ol>'
-  : '<ol><li>Abre el menú del navegador.</li><li>Toca <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li><li>Abre illumi desde el ícono nuevo y sigue ahí.</li></ol>';
-// En iPhone la app instalada no comparte datos con Safari: la llave se pega dentro de la app.
-const bloquear = si => { for (const id of ['#p-conexion', '#p-nota', '#p-aviso']) $(id).hidden = si; $('#seguir').hidden = !si; };
-bloquear(!instalada && !leer('sinInstalar', false));
-$('#seguir').onclick = () => { guardar('sinInstalar', true); bloquear(false); };
-
-/* 02 · Conexión */
-async function probarConexion() {
-  const m = $('#m-conexion');
-  m.textContent = 'Midiendo la conexión…';
-  try {
-    const r = await medir();
-    pruebas.medida = { ...r, cuando: new Date().toISOString() };
-    pruebas.conexion = r.fallos < r.veces;
-    m.textContent = !pruebas.conexion ? 'GitHub no contestó ninguna de las 5 veces. Prueba con otra red y toca Medir otra vez.'
-      : `Contestó ${r.veces - r.fallos} de ${r.veces} veces, en ${(r.mediana / 1000).toFixed(1).replace('.', ',')} segundos.`;
-  } catch (e) {
-    pruebas.conexion = false;
-    if (e.tipo === 'llave' || e.tipo === 'no-esta') llave.quitar();
-    m.textContent = e.message;
-  }
-  guardar('pruebas', pruebas);
-  pintar();
-  if (pruebas.conexion) { await subirNotas(); await informar(); }
+addEventListener('online', sincronizar);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+navigator.storage?.persist?.();
+if ('serviceWorker' in navigator) {
+  const habia = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js');
+  // Versión nueva: recarga sola, salvo que haya algo a medio escribir.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !escribiendo() && !$('#hoja').open) location.reload(); });
 }
-$('#f-llave').onsubmit = async e => {
-  e.preventDefault();
-  const v = $('#llave').value.trim(), b = e.submitter;
-  if (!v) return $('#llave').focus();
-  llave.guardar(v);
-  if (b) b.disabled = true;
-  await probarConexion();
-  if (b) b.disabled = false;
-  if (pruebas.conexion) $('#llave').value = '';
-};
-$('#repetir').onclick = probarConexion;
-$('#olvidar').onclick = () => { llave.quitar(); pruebas.conexion = false; guardar('pruebas', pruebas); $('#m-conexion').textContent = 'Llave quitada de este celular.'; pintar(); };
-
-/* 03 · Nota: primero al celular, después al diario */
-$('#nota').value = leer('borrador', '');
-$('#nota').oninput = e => guardar('borrador', e.target.value);
-$('#f-nota').onsubmit = e => {
-  e.preventDefault();
-  const texto = $('#nota').value.trim();
-  if (!texto) return $('#nota').focus();
-  const creada = new Date().toISOString();
-  notas.push({ id: creada.replace(/\D/g, '').slice(0, 17), texto, creada, subida: false });
-  guardar('notas', notas);
-  guardar('borrador', '');
-  $('#nota').value = '';
-  pintar();
-  subirNotas();
-};
-async function subirNotas() {
-  if (subiendo || !llave.leer()) return;
-  subiendo = true;
-  try {
-    let n;
-    while ((n = notas.find(x => !x.subida))) {
-      await escribir(`notas/${n.id}.json`, { texto: n.texto, creada: n.creada }, 'Nota nueva');
-      n.subida = true;
-      guardar('notas', notas);
-      pintar();
-    }
-    $('#m-nota').textContent = '';
-  } catch (e) { $('#m-nota').textContent = e.message + ' Tu nota sigue en el celular y se sube después.'; }
-  subiendo = false;
-}
-
-/* 04 · Aviso */
-$('#avisar').onclick = async e => {
-  const m = $('#m-aviso');
-  if (!sePuede()) { m.textContent = esIphone && !instalada ? 'En iPhone los avisos solo funcionan desde el ícono instalado.' : 'Este navegador no recibe avisos.'; return; }
-  if (!llave.leer()) { m.textContent = 'Primero conecta tu diario en la prueba 02.'; return; }
-  e.target.disabled = true;
-  m.textContent = 'Pidiendo el aviso…';
-  try {
-    await pedirAviso();
-    pruebas.avisoPedido = new Date().toISOString();
-    m.textContent = 'Pedido. Cierra illumi y espera un par de minutos.';
-  } catch (x) { m.textContent = x.message; }
-  guardar('pruebas', pruebas);
-  pintar();
-  e.target.disabled = false;
-};
-$('#llego').onclick = () => { pruebas.aviso = true; guardar('pruebas', pruebas); $('#m-aviso').textContent = ''; pintar(); informar(); };
-
-/* Deja el resultado en el diario para decidir la siguiente etapa. */
-async function informar() {
-  if (!llave.leer()) return;
-  const { icono, conexion, nota, aviso, avisoPedido, medida } = pruebas;
-  try { await escribir('prueba/resultado.json', { icono, conexion, nota, aviso: !!aviso, avisoPedido, medida, sistema: navigator.userAgent }, 'Resultado de la prueba'); } catch { /* No es esencial. */ }
-}
-
-const reloj = () => { $('#reloj').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false }); };
-reloj(); setInterval(reloj, 10000);
-addEventListener('online', subirNotas);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) subirNotas(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-pintar();
-subirNotas();
+await mudar();
+await pintar();
+sincronizar();

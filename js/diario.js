@@ -1,4 +1,4 @@
-// El diario vive en un repositorio privado. La app escribe con la llave que rom pega una sola vez.
+// El diario vive en un repositorio privado. La app entra con la llave que rom pega una sola vez.
 const API = 'https://api.github.com/repos/romerrorrr/illumi-diario';
 const LLAVE = 'illumi.llave';
 
@@ -8,64 +8,74 @@ export const llave = {
   quitar: () => localStorage.removeItem(LLAVE),
 };
 
-const aBase64 = texto => {
-  let s = '';
-  for (const b of new TextEncoder().encode(texto)) s += String.fromCharCode(b);
-  return btoa(s);
-};
-
 export class ErrorDiario extends Error {
   constructor(tipo, mensaje) { super(mensaje); this.tipo = tipo; }
 }
 
-async function pedir(ruta, opciones = {}) {
+async function pedir(ruta, { tipo = 'json', espera = 30000, ...opciones } = {}) {
   const corte = new AbortController();
-  const reloj = setTimeout(() => corte.abort(), 20000);
-  let r;
+  const reloj = setTimeout(() => corte.abort(), espera);
   try {
-    r = await fetch(API + ruta, {
+    const r = await fetch(API + ruta, {
       cache: 'no-store',
       ...opciones,
       signal: corte.signal,
-      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${llave.leer()}`, 'X-GitHub-Api-Version': '2022-11-28' },
+      headers: {
+        Accept: tipo === 'bytes' ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+        Authorization: `Bearer ${llave.leer()}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
     });
-  } catch {
-    throw new ErrorDiario('red', 'GitHub no contestó.');
+    if (r.ok) return tipo === 'bytes' ? await r.arrayBuffer() : await r.json();
+    if (r.status === 401) throw new ErrorDiario('llave', 'GitHub no reconoce la llave. Puede estar incompleta o vencida.');
+    if (r.status === 403) throw new ErrorDiario('permiso', 'GitHub no dio permiso. Revisa que la llave tenga Contents: Read and write.');
+    if (r.status === 404) throw new ErrorDiario('no-esta', 'La llave no alcanza a ver illumi-diario.');
+    throw new ErrorDiario(r.status === 409 || r.status === 422 ? 'choque' : 'otro', `GitHub contestó con un error (${r.status}).`);
+  } catch (e) {
+    if (e instanceof ErrorDiario) throw e;
+    throw new ErrorDiario('red', 'No hay conexión con GitHub.');
   } finally {
     clearTimeout(reloj);
   }
-  if (r.ok) return r.json();
-  if (r.status === 401) throw new ErrorDiario('llave', 'GitHub no reconoce esa llave. Revisa que la copiaste completa.');
-  if (r.status === 403) throw new ErrorDiario('permiso', 'La llave no tiene permiso. En GitHub dale Contents: Read and write.');
-  if (r.status === 404) throw new ErrorDiario('no-esta', 'La llave no alcanza a ver illumi-diario. Revisa que lo escogiste al crearla.');
-  throw new ErrorDiario(r.status === 409 || r.status === 422 ? 'choque' : 'otro', `GitHub contestó con un error (${r.status}).`);
 }
 
-/** Pide lo mismo varias veces para saber qué tan estable es la conexión. */
-export async function medir(veces = 5) {
-  const ms = [];
-  let fallos = 0;
-  for (let i = 0; i < veces; i++) {
-    const t = performance.now();
-    try { await pedir(''); ms.push(Math.round(performance.now() - t)); }
-    catch (e) { if (e.tipo !== 'red') throw e; fallos++; }
-  }
-  ms.sort((a, b) => a - b);
-  return { veces, fallos, mediana: ms[ms.length >> 1] ?? null };
+/** Todos los archivos del diario: Map de ruta a sha. */
+export async function listar() {
+  const r = await pedir('/git/trees/main?recursive=1');
+  return new Map(r.tree.filter(x => x.type === 'blob').map(x => [x.path, x.sha]));
 }
 
-/** Crea o reemplaza un archivo. Si otro lo cambió en medio, vuelve a leerlo y repite una vez. */
-export async function escribir(ruta, datos, mensaje, intento = 0) {
-  let sha;
-  try { sha = (await pedir(`/contents/${ruta}`)).sha; }
-  catch (e) { if (e.tipo !== 'no-esta') throw e; }
+export const bajar = sha => pedir(`/git/blobs/${sha}`, { tipo: 'bytes', espera: 120000 });
+export const bajarJson = async sha => JSON.parse(new TextDecoder().decode(await bajar(sha)));
+
+const aBase64 = bytes => new Promise((si, no) => {
+  const l = new FileReader();
+  l.onload = () => si(l.result.slice(l.result.indexOf(',') + 1));
+  l.onerror = () => no(l.error);
+  l.readAsDataURL(new Blob([bytes]));
+});
+
+async function shaActual(ruta) {
+  try { return (await pedir(`/contents/${ruta}`)).sha; }
+  catch (e) { if (e.tipo === 'no-esta') return undefined; throw e; }
+}
+
+/** Crea o reemplaza un archivo y devuelve su sha. Si el sha guardado ya no sirve, pregunta el actual y repite una vez. */
+export async function escribir(ruta, contenido, mensaje, sha, repetir = true) {
+  const bytes = contenido instanceof ArrayBuffer ? contenido : new TextEncoder().encode(JSON.stringify(contenido, null, 2) + '\n');
   try {
-    await pedir(`/contents/${ruta}`, {
-      method: 'PUT',
-      body: JSON.stringify({ message: mensaje, content: aBase64(JSON.stringify(datos, null, 2) + '\n'), sha }),
+    const r = await pedir(`/contents/${ruta}`, {
+      method: 'PUT', espera: 180000,
+      body: JSON.stringify({ message: mensaje, content: await aBase64(bytes), sha }),
     });
+    return r.content.sha;
   } catch (e) {
-    if (e.tipo === 'choque' && intento < 1) return escribir(ruta, datos, mensaje, intento + 1);
+    if (e.tipo === 'choque' && repetir) return escribir(ruta, contenido, mensaje, await shaActual(ruta), false);
     throw e;
   }
+}
+
+export async function borrar(ruta, mensaje) {
+  const sha = await shaActual(ruta);
+  if (sha) await pedir(`/contents/${ruta}`, { method: 'DELETE', body: JSON.stringify({ message: mensaje, sha }) });
 }

@@ -1,0 +1,103 @@
+// La hoja para anotar. Se abre desde cualquier pantalla y no pierde lo que escribiste.
+import { poner, quitar, urlDe } from './almacen.js';
+import { anotar } from './sincro.js';
+import { h, avisar } from './util.js';
+
+const MAX_VIDEO = 25 * 1024 * 1024;
+const BORRADOR = 'illumi.borrador';
+const hoja = document.querySelector('#hoja');
+const nuevoId = iso => iso.replace(/\D/g, '').slice(0, 17);
+
+/** Las fotos se achican en el celular para que suban rápido. */
+async function achicar(archivo) {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const e = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * e);
+    c.height = Math.round(img.naturalHeight * e);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise(si => c.toBlob(si, 'image/jpeg', 0.84));
+    if (!b) throw new Error();
+    return b;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export async function abrirHoja({ nota, ref } = {}) {
+  const creada = nota?.creada || new Date().toISOString();
+  const id = nota?.id || nuevoId(creada);
+  let archivos = [...(nota?.archivos || [])];
+  const nuevos = [];
+  let guardada = false;
+
+  const campo = h('textarea', { id: 'texto', rows: 7, value: nota ? nota.texto : (ref ? '' : localStorage.getItem(BORRADOR) || ''), placeholder: 'Aunque sea mala. Usa #etiquetas si quieres.' });
+  if (!nota && !ref) campo.addEventListener('input', () => localStorage.setItem(BORRADOR, campo.value));
+  const mensaje = h('p', { role: 'status', className: 'nota' });
+  const tira = h('div', { className: 'tira' });
+  const pintar = async () => tira.replaceChildren(...await Promise.all(archivos.map(async a => {
+    const src = await urlDe(a.ruta);
+    return h('div', {}, a.tipo === 'video' ? h('video', { src, muted: true, playsInline: true, preload: 'metadata' }) : h('img', { src, alt: 'Foto' }),
+      h('button', { type: 'button', className: 'lineal', onclick: () => { archivos = archivos.filter(x => x !== a); pintar(); } }, 'Quitar'));
+  })));
+
+  const elegir = h('input', { type: 'file', id: 'archivo', accept: 'image/*,video/*', multiple: true, onchange: async () => {
+    const elegidos = [...elegir.files];
+    elegir.value = '';
+    mensaje.textContent = 'Preparando…';
+    let problema = '';
+    for (const f of elegidos) {
+      try {
+        const video = f.type.startsWith('video/');
+        if (video && f.size > MAX_VIDEO) { problema = 'Ese video pesa más de 25 MB. Recórtalo y prueba otra vez.'; continue; }
+        const b = video ? f : await achicar(f);
+        const ext = !video ? 'jpg' : f.type === 'video/mp4' ? 'mp4' : 'mov';
+        const ruta = `archivos/${id}-${Date.now()}-${nuevos.length}.${ext}`;
+        await poner('archivos', { ruta, tipo: b.type, datos: await b.arrayBuffer(), subido: false });
+        nuevos.push(ruta);
+        archivos.push({ ruta, tipo: video ? 'video' : 'foto' });
+      } catch { problema = 'No pude abrir ese archivo.'; }
+    }
+    mensaje.textContent = problema;
+    pintar();
+  } });
+
+  const cerrar = () => hoja.close();
+  hoja.onclose = async () => {
+    // Fotos escogidas que al final no quedaron en la nota.
+    for (const r of nuevos) if (!guardada || !archivos.some(a => a.ruta === r)) await quitar('archivos', r);
+    hoja.replaceChildren();
+  };
+
+  hoja.replaceChildren(h('form', { onsubmit: async e => {
+    e.preventDefault();
+    const texto = campo.value.trim();
+    if (!texto && !archivos.length) return campo.focus();
+    guardada = true;
+    const sobran = (nota?.archivos || []).filter(a => !archivos.some(b => b.ruta === a.ruta)).map(a => a.ruta);
+    await anotar('notas', {
+      ...nota, id, texto, creada, archivos, ref: nota ? nota.ref : ref,
+      ...(nota && { editada: new Date().toISOString() }),
+      ...((sobran.length || nota?.sobran) && { sobran: [...(nota?.sobran || []), ...sobran] }),
+    });
+    if (!nota && !ref) localStorage.removeItem(BORRADOR);
+    cerrar();
+    avisar('Guardado en tu cuaderno.');
+  } },
+  h('div', { className: 'fila separada' }, h('button', { type: 'button', className: 'lineal', onclick: cerrar }, 'Cerrar'), h('button', { type: 'submit', className: 'boton' }, 'Guardar')),
+  h('label', { htmlFor: 'texto', className: 'frase' }, nota ? 'Editar nota' : ref ? `¿Qué le robas a ${ref.titulo}?` : 'Una idea'),
+  campo, tira,
+  h('div', { className: 'fila separada' }, h('label', { className: 'adjuntar' }, elegir, 'Foto o video'),
+    nota && h('button', { type: 'button', className: 'lineal', onclick: async () => {
+      await anotar('notas', { ...nota, borrada: true });
+      cerrar();
+      avisar('Nota borrada.', { texto: 'Deshacer', hacer: () => anotar('notas', { ...nota, borrada: undefined }) });
+    } }, 'Borrar')),
+  mensaje));
+  pintar();
+  hoja.showModal();
+  campo.focus();
+}
+document.querySelector('#nueva').onclick = () => abrirHoja();
