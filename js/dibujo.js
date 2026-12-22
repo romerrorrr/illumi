@@ -1,7 +1,7 @@
-// Dibujar con el dedo o con lápiz sobre la página.
+// Dibujar con el dedo o con lápiz: en una página en blanco o encima de una imagen.
 import { h } from './util.js';
 
-const TINTAS = { Negro: '#161311', Rojo: '#C5202B' };
+const TINTAS = { Negro: '#121212', Rojo: '#C5202B', Blanco: '#FFFFFF' };
 const caja = document.querySelector('#dibujo');
 
 function trazar(ctx, { color, ancho, puntos }) {
@@ -17,18 +17,33 @@ function trazar(ctx, { color, ancho, puntos }) {
   ctx.stroke();
 }
 
-/** Abre la página para dibujar. Devuelve un PNG transparente, o null si no se dibujó nada. */
-export function dibujar() {
+/**
+ * Abre la página para dibujar. Devuelve null si no se dibujó nada.
+ * En blanco devuelve un PNG transparente; sobre una imagen, las marcas para `foto()`.
+ */
+export function dibujar(fondo) {
   return new Promise(si => {
     const trazos = [];
-    let color = TINTAS.Negro, ancho = 3, actual = null, listo = false, W = 0, H = 0;
-    const lienzo = h('canvas', { 'aria-label': 'Página para dibujar' });
+    let color = fondo ? TINTAS.Rojo : TINTAS.Negro, ancho = fondo ? 6 : 3, actual = null, listo = false, W = 0, H = 0;
+    const lienzo = h('canvas', { 'aria-label': fondo ? 'Imagen para marcar' : 'Página para dibujar' });
+    const debajo = fondo && h('img', { src: fondo, alt: '', onload: () => medir() });
     const ctx = lienzo.getContext('2d');
-    const pintar = () => { ctx.clearRect(0, 0, lienzo.width, lienzo.height); trazos.forEach(t => trazar(ctx, t)); };
+    // Dónde quedó la imagen dentro del lienzo, y a qué escala.
+    const cuadro = () => {
+      const e = Math.min(W / debajo.naturalWidth, H / debajo.naturalHeight), w = debajo.naturalWidth * e, a = debajo.naturalHeight * e;
+      return { x: (W - w) / 2, y: (H - a) / 2, w, a };
+    };
+    const pintar = () => { ctx.clearRect(0, 0, W, H); trazos.forEach(t => trazar(ctx, t)); };
     const medir = () => {
       const e = Math.min(3, devicePixelRatio || 1);
+      const antes = fondo && W && debajo.naturalWidth && cuadro();
       W = lienzo.clientWidth;
       H = lienzo.clientHeight;
+      if (antes) {
+        // Al girar el celular, las marcas siguen pegadas a la imagen.
+        const c = cuadro(), k = c.w / antes.w;
+        for (const t of trazos) { t.ancho *= k; t.puntos = t.puntos.map(([x, y]) => [(x - antes.x) * k + c.x, (y - antes.y) * k + c.y]); }
+      }
       lienzo.width = W * e;
       lienzo.height = H * e;
       ctx.setTransform(e, 0, 0, e, 0, 0);
@@ -67,19 +82,23 @@ export function dibujar() {
       trazos.forEach(t => trazar(k, t));
       return new Promise(r => c.toBlob(r, 'image/png'));
     };
+    const marcas = () => {
+      const c = cuadro(), k = 1000 / c.w, r = n => Math.round(n * 10) / 10;
+      return { alto: Math.round(c.a * k), lista: trazos.map(t => ({ color: t.color, ancho: r(t.ancho * k), puntos: t.puntos.map(([x, y]) => [r((x - c.x) * k), r((y - c.y) * k)]) })) };
+    };
     const alGirar = () => medir();
     addEventListener('resize', alGirar);
     caja.oncancel = e => { if (trazos.length) e.preventDefault(); };
     caja.onclose = async () => {
       removeEventListener('resize', alGirar);
-      si(listo && trazos.length ? await recortar() : null);
+      si(!listo || !trazos.length ? null : fondo ? marcas() : await recortar());
       caja.replaceChildren();
     };
     caja.replaceChildren(
       h('div', { className: 'fila separada' }, h('button', { type: 'button', className: 'lineal', onclick: () => caja.close() }, 'Descartar'),
-        h('button', { type: 'button', className: 'boton', onclick: () => { listo = true; caja.close(); } }, 'Pegar en la nota')),
-      lienzo,
-      h('div', { className: 'pinceles' }, grupo(TINTAS, color, v => { color = v; }), h('i', {}), grupo({ Fino: 3, Grueso: 11 }, ancho, v => { ancho = v; }), h('i', {}),
+        h('button', { type: 'button', className: 'boton', onclick: () => { listo = true; caja.close(); } }, fondo ? 'Listo' : 'Pegar en la nota')),
+      h('div', { className: 'lienzo' }, debajo, lienzo),
+      h('div', { className: 'pinceles' }, grupo(fondo ? { Rojo: TINTAS.Rojo, Blanco: TINTAS.Blanco } : { Negro: TINTAS.Negro, Rojo: TINTAS.Rojo }, color, v => { color = v; }), h('i', {}), grupo(fondo ? { Fino: 6, Grueso: 14 } : { Fino: 3, Grueso: 11 }, ancho, v => { ancho = v; }), h('i', {}),
         h('button', { type: 'button', onclick: () => { trazos.pop(); pintar(); } }, 'Deshacer')));
     caja.showModal();
     medir();

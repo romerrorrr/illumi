@@ -1,7 +1,7 @@
 // El referente del día en tarjetas: una idea por pantalla, preguntas para adivinar y algo para probar.
 import { uno } from './almacen.js';
 import { anotar } from './sincro.js';
-import { h, mono, avisar } from './util.js';
+import { h, dato, avisar } from './util.js';
 import { abrirHoja } from './hoja.js';
 import { dias, imagen, gusto, minutos } from './feed.js';
 
@@ -22,7 +22,7 @@ function pregunta(c) {
     botones[i].classList.add('escogida');
     respuesta.textContent = c.respuesta;
   } }, o));
-  return [h('h2', {}, c.titulo), h('div', { className: 'opciones' }, botones), respuesta];
+  return [h('h2', {}, c.titulo), h('div', {}, h('div', { className: 'opciones' }, botones), respuesta)];
 }
 
 async function hilos(p) {
@@ -46,25 +46,26 @@ export async function verCartas(id) {
   const d = (await dias()).find(x => x.principal.id === id);
   if (!d?.principal.cartas) return null;
   const p = d.principal, total = p.cartas.length + 2;
-  const paso = n => mono(h('b', {}, String(n).padStart(2, '0')), ' / ' + String(total).padStart(2, '0') + (n === 1 ? ', desliza' : ''));
+  const paso = n => dato(h('b', {}, String(n)), ` de ${total}` + (n === 1 ? ', desliza' : ''));
 
   const cartas = await Promise.all(p.cartas.map(async (c, i) => h('section', { className: 'carta ' + c.tipo },
-    c.imagen && await imagen(c.imagen),
+    c.imagen && await imagen(c.imagen, '', p),
     h('div', { className: 'dice' }, contenido[c.tipo](c)),
     h('div', { className: 'fila separada' }, paso(i + 1),
       h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p, c.imagen) }, 'Guardar')))));
 
-  const prueba = h('section', { className: 'carta papel' },
-    h('div', { className: 'dice' }, h('p', { className: 'riso' }, p.prueba.titulo), h('ol', {}, p.prueba.pasos.map(t => h('li', {}, t))),
+  const prueba = h('section', { className: 'carta prueba' },
+    h('div', { className: 'dice' }, h('h2', {}, p.prueba.titulo), h('ol', { className: 'pasos' }, p.prueba.pasos.map(t => h('li', {}, t))),
       h('div', { className: 'fila' },
         h('button', { type: 'button', className: 'boton', onclick: () => abrirHoja({ titulo: '¿Qué salió?', texto: '', ref: { id: p.id, titulo: p.titulo }, extra: { etapa: 'prueba' } }) }, 'Ya lo hice'),
         h('button', { type: 'button', className: 'lineal', onclick: guardar(`Para probar: ${p.prueba.titulo}\n${p.prueba.pasos.join('\n')}`, p) }, 'Para después'))),
     paso(total - 1));
 
   const cierre = h('section', { className: 'carta cierre' },
-    h('div', { className: 'dice' }, h('h2', {}, '¿Qué hilo seguimos?'), await hilos(p), await gusto(p),
-      h('p', {}, h('a', { href: '#leer/' + p.id }, `Leer la historia completa, ${minutos(p)} min`)),
-      h('p', {}, h('a', { href: '#feed/' + d.fecha }, 'Ver los dos extras'))),
+    h('div', { className: 'dice' }, h('div', { className: 'hilos' }, h('h2', {}, '¿Qué hilo seguimos?'), await hilos(p)),
+      h('div', { className: 'despues' }, await gusto(p),
+        h('p', {}, h('a', { href: '#leer/' + p.id }, `Leer la historia completa, ${minutos(p)} min`)),
+        h('p', {}, h('a', { href: '#feed/' + d.fecha }, 'Ver los dos extras')))),
     paso(total));
 
   return [h('h1', { className: 'oculto' }, p.titulo), h('a', { className: 'cerrar', href: '#feed/' + d.fecha }, 'Cerrar'),

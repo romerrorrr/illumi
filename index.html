@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0D0C0B">
+<meta name="theme-color" content="#E9E8E5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="illumi">
@@ -17,14 +17,14 @@
 </head>
 <body>
 <header class="barra">
-  <a class="logo" href="#feed"><img src="iconos/simbolo.svg" alt="" width="30" height="24">ILLUMI</a>
-  <a class="mono estado" href="#ajustes" id="estado">Ajustes</a>
+  <a class="logo" href="#feed"><img src="iconos/simbolo.svg" alt="" width="30" height="24"><span>ILLUMI</span></a>
+  <a class="dato estado" href="#ajustes" id="estado">Ajustes</a>
 </header>
 <main id="vista" tabindex="-1"></main>
 <nav class="menu" aria-label="Secciones">
   <a href="#feed" data-seccion="feed">Feed</a>
   <a href="#pared" data-seccion="pared">Pared</a>
-  <button type="button" id="nueva">Anotar</button>
+  <button type="button" id="nueva" aria-label="Anotar">+</button>
   <a href="#cuaderno" data-seccion="cuaderno">Cuaderno</a>
 </nav>
 <dialog id="hoja" aria-label="Anotar"></dialog>

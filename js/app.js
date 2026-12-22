@@ -3,7 +3,7 @@ import { estado, alCambiar, sincronizar, pendientes, anotar } from './sincro.js'
 import { h } from './util.js';
 import { verFeed, verLectura } from './feed.js';
 import { verCuaderno, verIndice, alAbrir } from './cuaderno.js';
-import { verPared } from './pared.js';
+import { verPared, alColgar, enMano } from './pared.js';
 import { verCartas } from './cartas.js';
 import './hoja.js';
 
@@ -60,6 +60,7 @@ async function pintar() {
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
   if (seccion === 'cuaderno') alAbrir(cambio);
+  if (seccion === 'pared') alColgar();
   scrollTo(0, cambio ? (posiciones.get(hash) || 0) : alto);
   if (cambio && ultimoHash !== undefined) vista.focus({ preventScroll: true });
   ultimoHash = hash;
@@ -74,7 +75,7 @@ let espera, falta = false;
 const repintar = () => {
   // Las tarjetas no se vuelven a pintar mientras alguien las recorre.
   if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas')) return;
-  clearTimeout(espera); espera = setTimeout(() => { if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
+  clearTimeout(espera); espera = setTimeout(() => { if (enMano()) return repintar(); if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
 vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(); }, 300));
 
 alCambiar(async que => {

@@ -11,7 +11,8 @@ export function h(nombre, props = {}, ...hijos) {
   return e;
 }
 
-export const mono = (...t) => h('p', { className: 'mono' }, ...t);
+/** Una línea pequeña: fecha, autor, de dónde viene. */
+export const dato = (...t) => h('p', { className: 'dato' }, ...t);
 
 /** Convierte los https:// de una nota en enlaces. */
 export const conEnlaces = texto => texto.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/).map((t, i) =>
