@@ -16,4 +16,4 @@ Cada capa se ve desde la entrada, así que lo que un objeto tapa toma su color. 
 
 Lo que se ve por la ventana es un barrio aparte (`barrio.py`), visto desde la entrada en tres distancias y con tres luces: `barrio.py 75 48 salida cielo0 cielo1 … luces2` y luego `empacar_barrio.py salida cuarto/modelo`. Los números que imprime van en `ESC_BARRIO`.
 
-La forma y los huesos del gato salen de `gato.py cuarto/modelo/gato.bin`; cómo se ve y se mueve está en `cuarto/gato.js`.
+Los duendes de hollín que corren y flotan por el cuarto están en `cuarto/duendes.js`: `pintar` los dibuja y `vida` decide qué hacen. No usan archivos de Blender.
