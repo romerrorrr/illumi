@@ -1,5 +1,5 @@
 // Sube VERSION en cada publicación para que el celular baje los archivos nuevos.
-const VERSION = 'illumi-27';
+const VERSION = 'illumi-28';
 // El taller en 3D pesa unos 9 MB: se guarda la primera vez que se abre y solo se vuelve a bajar si cambia este nombre.
 const ESTUDIO = 'taller-3';
 const ARCHIVOS = ['./', 'css/estilo.css', 'css/taller.css', 'cuarto/cuarto.js', 'js/app.js', 'js/almacen.js', 'js/archivo.js', 'js/ayuda.js', 'js/cartas.js', 'js/cuaderno.js', 'js/darumas.js', 'js/diario.js', 'js/dibujo.js', 'js/estudio.js', 'js/feed.js', 'js/hacer.js', 'js/hoja.js', 'js/llego.js', 'js/marcas.js', 'js/mesa.js', 'js/mesas.js', 'js/muro.js', 'js/ojo.js', 'js/ordenar.js', 'js/panel.js', 'js/quieta.js', 'js/ruta.js', 'js/semana.js', 'js/sincro.js', 'js/subrayar.js', 'js/tareas.js', 'js/util.js', 'manifest.webmanifest',

@@ -22,21 +22,27 @@ export function pintar({ n, TONO, SOMBRA, uniformes, mancha }) {
   bola.onBeforeRender = (r, _, c) => { const t = r.getRenderTarget(); datos.px.value = 2 / (c.projectionMatrix.elements[5] * (t ? t.height : r.domElement.height)); };
   // La pelusa: miles de fibras cortas, finas y rizadas que se deshacen hacia la punta, y unas cuantas largas y sueltas. Tiemblan y se peinan con el viento.
   let semilla = 7; const azar = () => (semilla = semilla * 16807 % 2147483647) / 2147483647, OJOS = [V(.315, .17, .66), V(-.315, .17, .66)];
-  const p = [], d = [], ix = [], FIBRAS = 3400, TR = 5;
+  const p = [], d = [], mechas = [], FIBRAS = 3400, TR = 5;
   for (let i = 0; i < FIBRAS; i++) {
     const y = 1 - 2 * (i + .5) / FIBRAS, r = Math.sqrt(1 - y * y), a = i * 2.39996 + azar() * .6, q = V(Math.cos(a) * r, y, Math.sin(a) * r); if (OJOS.some(o => o.clone().normalize().angleTo(q) < .40)) continue;
     const suelta = azar() < .025, largo = suelta ? mezcla(.46, .62, azar()) : mezcla(.17, .42, azar() ** 1.3), k = p.length / 4, s = azar();
-    for (let t = 0; t <= TR; t++) { for (const l of t < TR ? [-1, 1] : [0]) { p.push(t / TR, l, largo, s); d.push(q.x, q.y, q.z); } if (t && t < TR) ix.push(k + t * 2 - 2, k + t * 2 - 1, k + t * 2, k + t * 2, k + t * 2 - 1, k + t * 2 + 1); }
-    ix.push(k + TR * 2 - 2, k + TR * 2 - 1, k + TR * 2);
+    const ix = []; for (let t = 0; t <= TR; t++) { for (const l of t < TR ? [-1, 1] : [0]) { p.push(t / TR, l, largo, s); d.push(q.x, q.y, q.z); } if (t && t < TR) ix.push(k + t * 2 - 2, k + t * 2 - 1, k + t * 2, k + t * 2, k + t * 2 - 1, k + t * 2 + 1); }
+    ix.push(k + TR * 2 - 2, k + TR * 2 - 1, k + TR * 2); mechas.push([azar(), ix]);
   }
+  // En desorden, para poder dibujar solo una parte: de lejos no se distinguen todas y así cuestan mucho menos.
+  const enOrden = mechas.sort((a, b) => a[0] - b[0]).flatMap(m => m[1]);
   const hacer = (at, indice) => { const g = new InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, new BufferAttribute(new Float32Array(at[k][0]), at[k][1])); g.setIndex(indice); return g; };
-  pieza(hacer({ position: [d, 3], pelo: [p, 4] }, ix), `attribute vec4 pelo; varying vec3 fibra; void main(){
+  const pelusa = pieza(hacer({ position: [d, 3], pelo: [p, 4] }, enOrden), `attribute vec4 pelo; varying vec3 fibra; void main(){
       luces(); mat4 m = M[gl_InstanceID]; vec4 a = aire[gl_InstanceID]; float t = pelo.x, s = pelo.w * 6.2832, L = pelo.z; vec3 q = position, t1 = normalize(cross(q, vec3(sin(s * 7.), cos(s * 5.), sin(s * 3.)))), t2 = cross(q, t1);
       vec3 tiembla = vec3(sin(reloj * 2.2 + s * 5.), sin(reloj * 2.6 + s * 9.), sin(reloj * 2.4 + s * 13.)) * .035;
       vec3 c = q * (.60 + L * a.w * t * (1. - .22 * t)) + (t1 * sin(t * (1.8 + 2.4 * fract(s * 3.7)) + s) - t1 * sin(s) + t2 * t * (fract(s * 5.3) - .5) * 1.7) * L * .50 + (tiembla + a.xyz * (.5 + .9 * pelo.w)) * t * t * (L + .22);
       vec4 g = m * vec4(c, 1.); vec3 dir = normalize(mat3(m) * q), ver = normalize(cameraPosition - g.xyz), eje = normalize(mat3(m) * (q + t2 * (fract(s * 5.3) - .5) * .8)), lado = normalize(cross(eje, ver) + 1e-5); float R = length(m[1].xyz), fino = .0088 * R * (1. - t * .4), an = max(fino, px * distance(cameraPosition, g.xyz) * .5);
       w = g.xyz + lado * pelo.y * an; n = normalize(dir + ver * .25 + lado * pelo.y * .3); fibra = vec3(t, clamp(fino / an * 1.6, .30, 1.), fract(s * 9.1)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
     `varying vec3 fibra; void main(){ float t = fibra.x; vec3 a = mix(vec3(.0062, .0059, .0062), vec3(.037, .0345, .034), t * t) * (.65 + .7 * fibra.z); gl_FragColor = vec4(tono(luz(normalize(n), .6) * a / 3.14159), (1. - .92 * smoothstep(.15, 1., t)) * mix(1., fibra.y, smoothstep(0., .5, t))); }`, DoubleSide, { alphaToCoverage: true });
+  pelusa.onBeforeRender = (_, __, c) => {
+    let radio = 0; const o = c.matrixWorld.elements; for (const { elements: m } of datos.M.value) radio = Math.max(radio, Math.hypot(m[4], m[5], m[6]) / (datos.px.value * Math.hypot(m[12] - o[12], m[13] - o[13], m[14] - o[14])));
+    pelusa.geometry.setDrawRange(0, Math.round(mechas.length * Math.min(1, Math.max(.2, radio / 70))) * mechas[0][1].length);
+  };
   // Un velo de polvo alrededor, para que la orilla se deshaga en vez de cortarse.
   const velo = pieza(new PlaneGeometry(2, 2), 'varying vec3 o; void main(){ luces(); mat4 m = M[gl_InstanceID]; vec3 c = m[3].xyz, z = normalize(cameraPosition - c), x = normalize(cross(vec3(0., 1., 0.), z)), y = cross(z, x); float R = length(m[1].xyz); o = vec3(position.xy * 1.16, float(gl_InstanceID)); w = c + (x * position.x + y * position.y) * R * 1.16; n = normalize(x * position.x + y * position.y + z * .5); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
     `varying vec3 o; uniform float reloj; ${RUIDO} void main(){ float r = length(o.xy), g = ru(vec3(o.xy * 5., o.z * 7. + reloj * .25)) * .6 + ru(vec3(o.xy * 13., o.z * 3. - reloj * .3)) * .4, a = smoothstep(1.14, .66, r + (g - .5) * .34) * .5; if (a < .01) discard; gl_FragColor = vec4(tono(luz(normalize(n), .6) * vec3(.017, .016, .016) / 3.14159), a); }`, DoubleSide, { transparent: true, depthWrite: false }); velo.renderOrder = 2;
