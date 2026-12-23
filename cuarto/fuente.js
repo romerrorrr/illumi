@@ -549,11 +549,11 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   }
   gato.S.p.set(-.42, 0, .32); gato.S.rumbo = .25; gato.S.sienta = 1;
   const suVida = vida(gato, { ocupado: NO_PASA, camara, toque: toque_, darumas: () => lista.map(d => ({ d, x: d.b.position.x, y: d.b.position.y - CM * d.h, z: d.b.position.z, h: d.h })),
-    ventana: { ...VENTANA, libre: () => !lista.some(d => Math.hypot(d.b.position.x - VENTANA.x, d.b.position.y - VENTANA.y, d.b.position.z - VENTANA.z) < d.h * .45 + .2) } }, { quieto });
+    ventana: { ...VENTANA, libre: () => !lista.some(d => Math.hypot(d.b.position.x - VENTANA.x, d.b.position.y - VENTANA.y, d.b.position.z - VENTANA.z) < d.h * .45 + .2) }, solo: () => sinTocar > 150 }, { quieto });
   function moverGato() {
     gato.posar(); const S = gato.S; cuerpoGato.position.set(S.p.x, S.p.y, S.p.z); cuerpoGato.quaternion.setFromEuler(0, S.rumbo, 0); cuerpoGato.aabbNeedsUpdate = true;
   }
-  moverGato(); let gatoAntes = 0, siesta = 0;
+  moverGato(); let gatoAntes = 0;
   async function ponerHora() {
     if (Date.now() - cuando < 15 * 60e3) return;
     cuando = Date.now(); luz = luzDe(new Date()); comun.conSol.value = haySol() ? 1 : 0; luces();
@@ -603,13 +603,12 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (!recien) return; const { d, b } = recien; v.copy(d.b.position); v.y += (1.05 - CM) * d.h; v.project(camara);
     const an = b.offsetWidth / 2, x = acotar((v.x + 1) / 2 * W, an + 10, W - an - 10); b.style.transform = `translate(${x - an}px,${(1 - v.y) / 2 * H - b.offsetHeight - 6}px)`;
   }
-  const PASO = 1 / 120; let desorden = false, soloGato = false;
-  /** Mientras el gato descansa no se dibuja nada; un reloj lo despierta para parpadear o salir a caminar. */
-  function dormitar() { if (quieto) return; clearTimeout(siesta); const s = suVida.despiertaEn(); siesta = setTimeout(() => { if (!visible || document.hidden || raf) return; suVida.paso(s); gatoAntes = performance.now(); despertar(); }, s * 1000); }
+  const PASO = 1 / 120; let desorden = false, soloGato = false, sinTocar = 0, lento = 16, turno = 0;
   function cuadro(ahora) {
     raf = 0; if (!visible) return;
-    // Si solo se mueve el gato, bastan 30 cuadros por segundo.
-    if (soloGato && !toque && !viaje && ahora - antes < 30) return despertar();
+    // Si solo se mueve el gato: caminando va a toda velocidad, o a la mitad si el celular no alcanza; descansando bastan 20 cuadros por segundo.
+    const calma = soloGato && !toque && !viaje && suVida.calma(); if (soloGato && !toque && !viaje && antes && ahora - antes < (calma ? 46 : lento > 21 ? 30 : 12)) return despertar();
+    if (soloGato && !calma && antes && ahora - antes < 200) lento += (ahora - antes - lento) * .03; if (toque || viaje) sinTocar = 0;
     const dt = Math.min(.05, (ahora - (antes || ahora - 16)) / 1000);
     if (!soloGato) contar(ahora); antes = ahora;
     const k = 1 - Math.exp(-dt * 9);
@@ -628,12 +627,12 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       acomodarTodos(false); sigue = true; porGuardar = true;
     } else if (porGuardar) { guardarSitios(); revuelto(); }
     const paseando = suVida.paso(gatoAntes ? Math.min(.05, (ahora - gatoAntes) / 1000) : .016); gatoAntes = ahora;
-    if (paseando) { moverGato(); if (comun.conSol.value && !activos) sombrear(); }
+    if (paseando) { sinTocar += dt; moverGato(); if (comun.conSol.value && !activos && (!calma || turno++ % 3 === 0)) sombrear(); }
     if (mecidos.size) { volver(dt); sigue = true; }
     soloGato = paseando && !sigue; sigue ||= paseando;
     acomodar(); rotular(); rotularNuevo(); pintor.render(escena, camara);
     if (f && f.t === 1) f.fin?.();
-    if (sigue) despertar(); else { antes = 0; dormitar(); }
+    if (sigue) despertar(); else antes = 0;
   }
   // Solo se dibuja cuando algo se mueve: así no gasta batería.
   function despertar() { raf ||= requestAnimationFrame(cuadro); }
@@ -734,7 +733,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (trazo) { const x = trazo; trazo = null; if (x.puntos.length === 1) { if (e.type !== 'pointerup') return; x.d.ojos.trazos.push({ ojo: x.ojo, puntos: x.puntos }); gota(x.d.ojos, x.ojo); } alPintar(x.d.id, structuredClone(x.d.ojos.trazos)); return; }
     if (preso) { const b = preso.b; if (Math.hypot(b.velocity.x, b.velocity.z) > 1.3) aflojar(); else { suelto = preso; suelto.cuando = performance.now(); } preso = null; setTimeout(revuelto, 60); setTimeout(() => { revuelto(); guardarSitios(); }, 2500); return despertar(); }
     if (t.movido || e.type !== 'pointerup') return;
-    if (t.miau) { suVida.atender(); return despertar(); }
+    if (t.miau) { sinTocar = 0; suVida.atender(); return despertar(); }
     if (t.d) { if (t.d.tam === 'g') return acercar(t.d); if (firmes.length) aflojar(); const b = t.d.b; b.wakeUp(); b.angularVelocity.x += R.direction.z * 6; b.angularVelocity.z -= R.direction.x * 6 + Math.random() * 2 - 1; despertar(); return alTocar({ id: t.d.id }); }
     apuntar(e); const a = afiche(); alTocar(a && { afiche: a });
   };
@@ -753,7 +752,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     /** Un brinco de alegría. */
     brincar(id) { const d = todos.get(id); if (!d || quieto) return; d.b.wakeUp(); d.b.velocity.y = 1.6; d.b.angularVelocity.set(0, 0, 1.5); despertar(); },
     /** Al volver de un proyecto la cámara sube; al salir del Taller deja de dibujar. */
-    mostrar(si) { if (!si && porGuardar) guardarSitios(); visible = si; antes = 0; if (si) { medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
+    mostrar(si) { if (!si && porGuardar) guardarSitios(); visible = si; antes = 0; if (si) { sinTocar = 0; medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
     pruebas: { gato, suVida, cuadro, escena, rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
   };
 }
