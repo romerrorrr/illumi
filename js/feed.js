@@ -8,6 +8,7 @@ import { invitacion } from './ojo.js';
 import { rutaDe, deRuta, repaso } from './ruta.js';
 import { subrayable, contestadas, vuelve, guardarImagen } from './subrayar.js';
 import { semana } from './semana.js';
+import { resumenNuevo } from './llego.js';
 import { cuentoDe } from './darumas.js';
 
 export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -143,6 +144,7 @@ export async function verFeed(fecha) {
       h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
     n === 0 && await semana(d),
+    n === 0 && await resumenNuevo(d, lista),
     await contado(d),
     ...await contestadas(d),
     await rutaDe(d),

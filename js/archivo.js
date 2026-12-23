@@ -3,6 +3,7 @@ import { todos, uno, urlDe } from './almacen.js';
 import { h, dato, sinTildes, fechaDia } from './util.js';
 import { dias, ver } from './feed.js';
 import { foto } from './marcas.js';
+import { verLlego } from './llego.js';
 import { hechos, verDaruma } from './darumas.js';
 import { subrayados, respuestas, tarjetaRespuesta, PARA, irA, cita } from './subrayar.js';
 
@@ -52,7 +53,7 @@ async function fichas(lista) {
   return m;
 }
 
-const TIPOS = { gusto: 'Me gusta', subrayado: 'Subrayado', pregunta: 'Preguntas', nota: 'Del cuaderno', hecho: 'Lo que hice', proyecto: 'Proyectos' };
+const TIPOS = { llego: 'Todo lo que llegó', gusto: 'Me gusta', subrayado: 'Subrayado', pregunta: 'Preguntas', nota: 'Del cuaderno', hecho: 'Lo que hice', proyecto: 'Proyectos' };
 const busca = { texto: '', que: '', para: '' };
 
 export async function verArchivo(dato_) {
@@ -71,7 +72,8 @@ export async function verArchivo(dato_) {
     })),
     ...proyectos.map(m => ({ que: 'proyecto', cuando: m.terminado || m.soltado || m.cuando || m.creada, escrito: m.nombre, titulo: m.terminado ? 'Proyecto terminado' : m.soltado ? 'Proyecto que soltaste' : 'Proyecto archivado', texto: m.quiero, abrir: () => { location.hash = '#mesa/' + m.id; } })),
   ].sort((a, b) => b.cuando.localeCompare(a.cuando));
-  if (!todo.length) return [h('h1', {}, 'Archivo'), h('p', { className: 'vacio' }, 'Está vacío. Aquí queda todo lo que te guste, lo que subrayes y lo que anotes, siempre con su fuente.')];
+  const llego = await verLlego(lista, claves);
+  if (!todo.length && !lista.length) return [h('h1', {}, 'Archivo'), h('p', { className: 'vacio' }, 'Está vacío. Aquí queda todo lo que te guste, lo que subrayes y lo que anotes, siempre con su fuente.')];
 
   const muro = h('div', { className: 'muro-archivo' }), chips = h('div', { className: 'chips' }), paras = h('div', { className: 'chips' });
   const chip = (k, valor, texto) => h('button', { type: 'button', 'aria-pressed': String(busca[k] === valor), onclick: () => { busca[k] = busca[k] === valor ? '' : valor; if (k === 'que') busca.para = ''; filtrar(); } }, texto);
@@ -82,10 +84,11 @@ export async function verArchivo(dato_) {
 
   function filtrar() {
     const q = sinTildes(busca.texto.trim()).split(/\s+/).filter(Boolean), cabe = (...t) => { const s = sinTildes(t.filter(Boolean).join(' ')); return q.every(p => s.includes(p)); };
-    const hay = k => k === 'pregunta' ? subs.some(pide) : todo.some(x => x.que === k);
+    const hay = k => k === 'llego' ? lista.length > 0 : k === 'pregunta' ? subs.some(pide) : todo.some(x => x.que === k);
     chips.replaceChildren(...Object.entries(TIPOS).filter(([k]) => hay(k) || busca.que === k).map(([k, t]) => chip('que', k, t)));
     paras.replaceChildren(...(busca.que === 'subrayado' ? Object.entries(PARA).filter(([k]) => todo.some(x => x.para?.includes(k))).map(([k, t]) => chip('para', k, t)) : []));
     paras.hidden = !paras.childElementCount;
+    if (busca.que === 'llego') { muro.className = 'llego'; muro.replaceChildren(...llego(cabe, q.length > 0)); return; }
     if (busca.que === 'pregunta') {
       const ps = subs.filter(s => pide(s) && cabe(s.texto, s.porque, claves.get(s.ref.id), resp.get(s.id)?.titulo, resp.get(s.id)?.texto)).reverse();
       muro.className = 'preguntas';

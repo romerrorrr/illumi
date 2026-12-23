@@ -199,6 +199,19 @@ details p{padding-bottom:12px}
 .pieza .cita{font-size:17px;line-height:1.45}
 .escrito .cita{white-space:pre-wrap}
 .preguntas{display:grid;gap:36px;margin-top:22px;max-width:640px}
+.llego{display:grid;gap:44px;margin-top:22px;max-width:640px}
+.llego section,.llego details{display:grid;gap:20px}
+.llego h2{font-size:22px}
+.llego h3{font-size:20px;line-height:1.25}
+.llego summary{min-height:44px;cursor:pointer}
+.llegado{display:flex;gap:16px;align-items:flex-start;color:inherit;text-decoration:none}
+.llego details .llegado{margin-top:20px}
+.cuadrito{flex:0 0 92px;height:92px;background:var(--papel);box-shadow:var(--colgada)}
+.cuadrito img{display:block;width:100%;height:100%;object-fit:cover}
+.llegado .dice{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.llegado .dato,.llegado .apunte{font-size:14px;line-height:1.4}
+.llegado .marcas{color:var(--rojo)}
+.llegado .apunte{white-space:pre-line}
 .sin-responder{display:grid;gap:6px}
 .sin-responder .cita{font-weight:700;font-size:19px;line-height:1.35}
 

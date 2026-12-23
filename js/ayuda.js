@@ -8,6 +8,7 @@ const PARTES = [
   ['Tu taller', ['Cada cosa que haces se queda ahí. Un daruma pequeño es una tarea o algo que hiciste. Uno mediano es el cierre de una ruta. Leer no cuenta.', 'Ninguno desaparece si dejas de entrar. Tócalos para ver qué hiciste, o levántalos y lánzalos. Se quedan donde los pongas, y al mover uno los demás no se corren. “Acomodar” los devuelve a su sitio.', 'La luz cambia con la hora de tu celular.']],
   ['Proyectos', ['Cada proyecto es un daruma grande, con su mesa adentro.', 'Sin ojos es una idea. Le pintas uno cuando empiezas y escribes qué quieres lograr. Le pintas el otro cuando termina, y se va a la repisa.', 'Con “Editar” le cambias el nombre y lo que quieres lograr.', 'Puedes tener hasta tres en curso. Si uno ya no va contigo, suéltalo: queda en tu Archivo con todo lo suyo, y puedes traerlo de vuelta.']],
   ['El muro', ['Toca un afiche para cambiarlo por una imagen de tu celular o de tu archivo.']],
+  ['El Archivo', ['Guarda lo que te gustó, subrayaste, anotaste e hiciste, y se puede buscar.', '“Todo lo que llegó” tiene cada referente que te he mostrado, semana por semana, con lo que dijiste de él. Cada lunes se agrega el resumen de la semana anterior: qué te llamó, cómo podrías decirlo y qué cambia por eso.']],
   ['Tus cosas', ['Todo vive en tu celular y en tu diario privado de GitHub. Las notas solo se leen para escoger mejor lo que te llega.']],
 ];
 export const verAyuda = () => [h('p', { className: 'volver' }, h('a', { href: '#ajustes' }, 'Volver a ajustes')), h('h1', {}, 'Cómo funciona illumi'),

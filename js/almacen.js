@@ -1,7 +1,7 @@
 // Todo lo que la app sabe vive primero en el celular, en IndexedDB.
 let abierta;
 const abrir = () => abierta ??= new Promise((si, no) => {
-  const r = indexedDB.open('illumi', 6);
+  const r = indexedDB.open('illumi', 7);
   r.onupgradeneeded = () => {
     // dias: el feed. notas y gustos: lo de rom. archivos: imágenes y videos por ruta.
     // hilos: por dónde rom quiere seguir después de cada referente. retos: uno por semana.
@@ -9,7 +9,8 @@ const abrir = () => abierta ??= new Promise((si, no) => {
     // subrayados: cada frase marcada y para qué se quiere. domingos: cómo fue la semana.
     // mesas: una por proyecto, con todo lo que tiene encima. La fila 'daruma' guarda la tinta de sus ojos.
     // darumas: cada cosa hecha. muro: los afiches colgados. anual: los proyectos que se proponen en enero.
-    const tablas = { dias: 'fecha', notas: 'id', gustos: 'id', archivos: 'ruta', hilos: 'id', retos: 'id', senales: 'id', ojo: 'id', rutas: 'id', mesas: 'id', subrayados: 'id', domingos: 'id', darumas: 'id', muro: 'id', anual: 'id' };
+    // semanas: el resumen de cada semana, con el nombre de su lunes.
+    const tablas = { dias: 'fecha', notas: 'id', gustos: 'id', archivos: 'ruta', hilos: 'id', retos: 'id', senales: 'id', ojo: 'id', rutas: 'id', mesas: 'id', subrayados: 'id', domingos: 'id', darumas: 'id', muro: 'id', anual: 'id', semanas: 'id' };
     for (const [t, keyPath] of Object.entries(tablas)) if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t, { keyPath });
   };
   r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); abierta = null; }; si(r.result); };
