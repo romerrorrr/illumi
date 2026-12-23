@@ -142,7 +142,7 @@ export async function sincronizar() {
       for (const t of Object.keys(MIAS)) { const f = await subir(t); falla ??= f; }
       const arbol = await listar();
       await bajarDias(arbol);
-      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual']) await bajarTabla(t, arbol);
+      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual', 'semanas']) await bajarTabla(t, arbol);
       await usarReserva(arbol);
       contar('datos');
       await bajarArchivos(arbol);

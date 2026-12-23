@@ -8,6 +8,7 @@ import { invitacion } from './ojo.js';
 import { rutaDe, deRuta, repaso } from './ruta.js';
 import { subrayable, contestadas, vuelve, guardarImagen } from './subrayar.js';
 import { semana } from './semana.js';
+import { resumenNuevo } from './llego.js';
 import { cuentoDe } from './darumas.js';
 
 export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -59,24 +60,30 @@ export async function imagen(img, clase = '', de) {
   return h('figure', { className: clase }, caja, h('figcaption', {}, img.pie));
 }
 
-/** Por qué llegó hoy, y qué decir cuando no convence o ya se conocía. */
+/** Por qué llegó hoy, y qué decir de él: que no convence, que ya se conocía o lo que sea, sin tener que marcar nada. */
 export async function llegada(r) {
   const caja = h('div', { className: 'llegada' });
+  let comentando = false, fila = Promise.resolve();
+  // Uno detrás de otro: así un toque no borra lo que se estaba escribiendo.
+  const poner = cambio => fila = fila.then(async () => anotar('senales', { ...await uno('senales', r.id), id: r.id, titulo: r.titulo, cuando: new Date().toISOString(), ...cambio }));
   const pintar = async enfocar => {
+    await fila;
     const s = await uno('senales', r.id) || {}, no = s.pedido === 'menos';
-    const poner = async cambio => anotar('senales', { ...await uno('senales', r.id), id: r.id, titulo: r.titulo, cuando: new Date().toISOString(), ...cambio });
     const boton = (texto, si, cambio, dice, luego) => h('button', { type: 'button', 'aria-pressed': String(si), onclick: async e => {
       const n = [...e.currentTarget.parentNode.children].indexOf(e.currentTarget);
-      await poner(cambio); await pintar(!si && luego);
+      await poner(cambio); await pintar(!si && luego && 'no-' + r.id);
       if (!(!si && luego)) caja.querySelectorAll('.pedir button')[n].focus({ preventScroll: true });
       if (!si && dice) avisar(dice);
     } }, texto);
+    const comentar = h('button', { type: 'button', 'aria-pressed': String(!!s.comentario), 'aria-expanded': String(comentando || !!s.comentario), onclick: async () => { comentando = true; await pintar('comentario-' + r.id); } }, 'Comentar');
     caja.replaceChildren(...[r.llega && dato('Llegó porque ' + r.llega), h('div', { className: 'pedir' },
       // Al quitarlo se conserva lo escrito, por si fue sin querer.
       boton('No me convence', no, { pedido: no ? null : 'menos' }, '', true),
-      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco cosas menos conocidas.')),
-      ...(no ? [h('label', { htmlFor: 'no-' + r.id }, '¿Qué no te convence?'), escribible({ id: 'no-' + r.id, valor: s.porque, ayuda: 'El tema, cómo se ve, no sé…', guardar: porque => poner({ porque }) })] : [])].filter(Boolean));
-    if (enfocar) caja.querySelector('textarea').focus();
+      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco cosas menos conocidas.'),
+      comentar),
+      ...(no ? [h('label', { htmlFor: 'no-' + r.id }, '¿Qué no te convence?'), escribible({ id: 'no-' + r.id, valor: s.porque, ayuda: 'El tema, cómo se ve, no sé…', guardar: porque => poner({ porque }) })] : []),
+      ...(comentando || s.comentario ? [h('label', { htmlFor: 'comentario-' + r.id }, '¿Qué te pareció?'), escribible({ id: 'comentario-' + r.id, valor: s.comentario, ayuda: 'La idea sí, cómo se ve no…', guardar: async comentario => { await poner({ comentario }); comentar.setAttribute('aria-pressed', String(!!comentario)); } })] : [])].filter(Boolean));
+    if (enfocar) caja.querySelector('#' + enfocar).focus();
   };
   await pintar();
   return caja;
@@ -137,6 +144,7 @@ export async function verFeed(fecha) {
       h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
     n === 0 && await semana(d),
+    n === 0 && await resumenNuevo(d, lista),
     await contado(d),
     ...await contestadas(d),
     await rutaDe(d),
