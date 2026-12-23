@@ -1,4 +1,4 @@
-// Los duendes de hollín del Taller: bolitas de polvo con ojos enormes. Solo sacan brazos y piernas para correr; quietos o flotando son pura pelusa.
+// Los duendes de hollín del Taller: bolitas de polvo con ojos enormes. Solo sacan brazos y piernas para correr; quietos o flotando son pura pelusa. Son parte del cuarto, no el centro: casi siempre descansan y se mueven por turnos.
 import { Group, Mesh, Points, InstancedMesh, BufferGeometry, InstancedBufferGeometry, BufferAttribute, PlaneGeometry, SphereGeometry, IcosahedronGeometry, ShaderMaterial, MeshBasicMaterial, Matrix4, Vector3, Vector4, Quaternion, Euler, CatmullRomCurve3, DoubleSide } from 'three';
 
 const V = (x, y, z) => new Vector3(x, y, z), suave = t => t * t * (3 - 2 * t), acotar = (n, a, b) => Math.min(b, Math.max(a, n)), mezcla = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2, ARRIBA = V(0, 1, 0);
@@ -32,7 +32,7 @@ export function pintar({ n, TONO, SOMBRA, uniformes, mancha }) {
   const hacer = (at, indice) => { const g = new InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, new BufferAttribute(new Float32Array(at[k][0]), at[k][1])); g.setIndex(indice); return g; };
   pieza(hacer({ position: [d, 3], pelo: [p, 4] }, ix), `attribute vec4 pelo; varying vec3 fibra; void main(){
       luces(); mat4 m = M[gl_InstanceID]; vec4 a = aire[gl_InstanceID]; float t = pelo.x, s = pelo.w * 6.2832, L = pelo.z; vec3 q = position, t1 = normalize(cross(q, vec3(sin(s * 7.), cos(s * 5.), sin(s * 3.)))), t2 = cross(q, t1);
-      vec3 tiembla = vec3(sin(reloj * 5. + s * 5.), sin(reloj * 6. + s * 9.), sin(reloj * 5.5 + s * 13.)) * .05;
+      vec3 tiembla = vec3(sin(reloj * 2.2 + s * 5.), sin(reloj * 2.6 + s * 9.), sin(reloj * 2.4 + s * 13.)) * .035;
       vec3 c = q * (.60 + L * a.w * t * (1. - .22 * t)) + (t1 * sin(t * (1.8 + 2.4 * fract(s * 3.7)) + s) - t1 * sin(s) + t2 * t * (fract(s * 5.3) - .5) * 1.7) * L * .50 + (tiembla + a.xyz * (.5 + .9 * pelo.w)) * t * t * (L + .22);
       vec4 g = m * vec4(c, 1.); vec3 dir = normalize(mat3(m) * q), ver = normalize(cameraPosition - g.xyz), eje = normalize(mat3(m) * (q + t2 * (fract(s * 5.3) - .5) * .8)), lado = normalize(cross(eje, ver) + 1e-5); float R = length(m[1].xyz), fino = .0088 * R * (1. - t * .4), an = max(fino, px * distance(cameraPosition, g.xyz) * .5);
       w = g.xyz + lado * pelo.y * an; n = normalize(dir + ver * .25 + lado * pelo.y * .3); fibra = vec3(t, clamp(fino / an * 1.6, .30, 1.), fract(s * 9.1)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
@@ -74,7 +74,7 @@ export function pintar({ n, TONO, SOMBRA, uniformes, mancha }) {
 export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random } = {}) {
   const { datos } = arte, entre = (a, b) => mezcla(a, b, azar()), uno = l => l[Math.floor(azar() * l.length)];
   const AN = -2.35, CELDA = .09, NX = 53, NZ = 36, Z0 = -1.15, celda = (x, z) => [Math.round((x - AN) / CELDA), Math.round((z - Z0) / CELDA)], sitio = (i, j) => [AN + i * CELDA, Z0 + j * CELDA];
-  let dar = [], t = 0, cuadro = 0, sueno = 0;
+  let dar = [], t = 0, cuadro = 0, sueno = 0, silencio = 3;
   const estorbos = () => [...sala.ocupado, ...dar.filter(o => o.y < .25).map(o => [o.x, o.z, o.h * .43])];
   const libre = (x, z, l, r) => x > AN && x < 2.4 && z > Z0 && z < 1.95 && l.every(o => o.length === 4 ? Math.abs(x - o[0]) > o[2] + r || Math.abs(z - o[1]) > o[3] + r : Math.hypot(x - o[0], z - o[1]) > o[2] + r);
   /** El camino más corto por el piso sin pisar nada. */
@@ -91,7 +91,7 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
     const R = [P[0]]; for (let i = 0; i < P.length - 1;) { let j = P.length - 1; while (j > i + 1 && !recto(P[i], P[j])) j--; R.push(P[j]); i = j; } return R;
   }
 
-  const grupo = Array.from({ length: n }, (_, i) => ({ i, R: mezcla(.046, .066, (i * .618) % 1), p: V(0, 0, 0), v: 0, rumbo: 0, omega: 0, fase: i * .37, corre: 0, vuela: 0, alza: 0, va: 0, chata: 0, vchata: 0, susto: 0, sienta: 0, lado: 0, plan: null, pausa: entre(.2, 2.5), mira: null, mx: 0, my: 0, parp: 0, parpadeo: entre(1, 5), pest: 0, manos: 0, viento: V(0, 0, 0), antes: V(0, 0, 0), c: V(0, 0, 0), m: [0, 1].map(() => V(0, 0, 0)), nuevo: true, q: new Quaternion(), patas: 0, sigue: 0, mece: 0, topa: 0, tierra: 0 }));
+  const grupo = Array.from({ length: n }, (_, i) => ({ i, R: mezcla(.046, .066, (i * .618) % 1), p: V(0, 0, 0), v: 0, rumbo: 0, omega: 0, fase: i * .37, corre: 0, vuela: 0, alza: 0, va: 0, chata: 0, vchata: 0, susto: 0, sienta: 0, lado: 0, plan: null, pausa: entre(3, 14), mira: null, mx: 0, my: 0, parp: 0, parpadeo: entre(1, 5), pest: 0, manos: 0, viento: V(0, 0, 0), antes: V(0, 0, 0), c: V(0, 0, 0), m: [0, 1].map(() => V(0, 0, 0)), nuevo: true, q: new Quaternion(), patas: 0, sigue: 0, mece: 0, topa: 0, tierra: 0 }));
   const lejos = (o, x, z, y = 0) => Math.hypot(o.p.x - x, o.p.z - z, o.p.y - y), solo = (d, x, z, y) => grupo.every(o => o === d || lejos(o, x, z, y) > (o.R + d.R) * 1.3) && dar.every(o => Math.abs(o.y - y) > .3 || Math.hypot(o.x - x, o.z - z) > o.h * .43 + d.R * 1.35);
 
   /* El polvo que van soltando. */
@@ -113,10 +113,10 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
     if (!C) {
       const a = d.p.clone(), b = V(x, y, z); let ok = null;
       for (const h of [.55, .8, 1.05, 1.25, 1.45]) { const alto = Math.max(a.y, b.y) + h * (Math.max(a.y, b.y) > .5 ? .45 : 1), s = a.clone().lerp(b, .15).setY(alto), m = a.clone().lerp(b, .5).setY(alto + .06), e = a.clone().lerp(b, .86).setY(alto - .04), P = [a, s, m, e, b], cu = new CatmullRomCurve3(P, false, 'catmullrom', .4), Q = cu.getPoints(14); Q[0].y += .06; Q[14].y += .06; if (Q.every((q, i) => !i || sala.pasa(Q[i - 1], q)) && Q.every((q, i) => i < 1 || i > 13 || dar.every(o => Math.hypot(o.x - q.x, o.y + o.h * .5 - q.y, o.z - q.z) > o.h * .5 + .05))) { ok = cu; break; } }
-      if (!ok) return 'no'; C = ok; l = C.getLength(); d.vchata += 4;
+      if (!ok) return 'no'; C = ok; l = C.getLength(); d.vchata += 2;
     }
-    d.vuela = Math.min(1, d.vuela + dt * 3); const ve = mezcla(.16, .40, suave(acotar(Math.sin(Math.PI * u) * 1.7, 0, 1))) * acotar(u * 14 + .25, 0, 1); u = Math.min(1, u + ve * dt / l); const e = Math.sin(Math.PI * u), q = C.getPointAt(u); f += dt;
-    q.x += Math.sin(f * 1.7) * .035 * e; q.y += Math.sin(f * 2.3 + 1) * .030 * e; q.z += Math.sin(f * 1.3 + 2) * .035 * e; d.p.copy(q); const r = C.getTangentAt(Math.min(.98, u)); const yo = Math.atan2(sala.camara.position.x - q.x, sala.camara.position.z - q.z); d.rumbo += gira(d.rumbo, yo + acotar(gira(yo, Math.atan2(r.x, r.z)), -.8, .8) + Math.sin(f * .9) * .5) * (1 - Math.exp(-dt * 2.2)); if (azar() < dt * 1.5) soltar(d, 1, .05); if (u < 1) return false; d.p.y = y; d.vchata -= 5; soltar(d, 4, .2); return true; }; };
+    d.vuela = Math.min(1, d.vuela + dt * 3); const ve = mezcla(.10, .22, suave(acotar(Math.sin(Math.PI * u) * 1.7, 0, 1))) * acotar(u * 14 + .25, 0, 1); u = Math.min(1, u + ve * dt / l); const e = Math.sin(Math.PI * u), q = C.getPointAt(u); f += dt;
+    q.x += Math.sin(f * 1.7) * .035 * e; q.y += Math.sin(f * 2.3 + 1) * .030 * e; q.z += Math.sin(f * 1.3 + 2) * .035 * e; d.p.copy(q); const r = C.getTangentAt(Math.min(.98, u)); const yo = Math.atan2(sala.camara.position.x - q.x, sala.camara.position.z - q.z); d.rumbo += gira(d.rumbo, yo + acotar(gira(yo, Math.atan2(r.x, r.z)), -.8, .8) + Math.sin(f * .9) * .5) * (1 - Math.exp(-dt * 2.2)); if (azar() < dt * .25) soltar(d, 1, .04); if (u < 1) return false; d.p.y = y; d.vchata -= 2.5; soltar(d, 1, .12); return true; }; };
   const posarse = () => (d, dt) => { d.vuela = Math.max(0, d.vuela - dt * 6); return d.vuela === 0; };
   /** Se mece de lado a lado, como saludando. */
   const mecerse = q => { let j = 0; return (d, dt) => { j += dt; d.mece = suave(Math.min(1, j / .2)) * suave(acotar((q - j) / .25, 0, 1)); return j >= q; }; };
@@ -125,44 +125,46 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
   const toca = o => d => { const dx = o.x - d.p.x, dz = o.z - d.p.z, l = Math.hypot(dx, dz) || 1; if (l < o.h * .43 + d.R * 3) sala.toque(o.d, dx / l, dz / l); return true; };
 
   /* Los planes: qué se le ocurre a cada uno. */
-  const punto = d => { const l = estorbos(); for (let i = 0; i < 40; i++) { const x = entre(-1.9, 1.7), z = entre(-.75, 1.75); if (libre(x, z, l, .09) && Math.hypot(x - d.p.x, z - d.p.z) > .5 && solo(d, x, z, 0)) return [x, z]; } return null; };
+  const punto = d => { const l = estorbos(); for (let i = 0; i < 40; i++) { const x = entre(-1.9, 1.7), z = entre(-.75, 1.4), q = Math.hypot(x - d.p.x, z - d.p.z); if (libre(x, z, l, .09) && q > .35 && (q < 1.2 || d.nuevo || !enPiso(d)) && solo(d, x, z, 0)) return [x, z]; } return null; };
   /** Voltea casi hacia quien mira y curiosea alrededor. */
-  const husmear = () => { const r = entre(-1.6, 1.6), h = entre(-1.1, 1.1); return [...(azar() < .7 ? [voltear(d => { const c = sala.camara.position, a = Math.atan2(c.x - d.p.x, c.z - d.p.z) + h; return { x: d.p.x + Math.sin(a), z: d.p.z + Math.cos(a) }; })] : []), mirar(d => V(d.p.x + Math.sin(d.rumbo + r), d.p.y + entre(-.1, .5), d.p.z + Math.cos(d.rumbo + r))), espera(entre(.25, .8))]; };
+  const husmear = () => { const r = entre(-1.6, 1.6), h = entre(-1.1, 1.1); return [...(azar() < .7 ? [voltear(d => { const c = sala.camara.position, a = Math.atan2(c.x - d.p.x, c.z - d.p.z) + h; return { x: d.p.x + Math.sin(a), z: d.p.z + Math.cos(a) }; })] : []), mirar(d => V(d.p.x + Math.sin(d.rumbo + r), d.p.y + entre(-.1, .5), d.p.z + Math.cos(d.rumbo + r))), espera(entre(1, 2.4))]; };
   const enPiso = d => d.p.y < .05;
   const planes = {
     explora(d) {
-      if (!enPiso(d)) { for (let i = 0; i < 14; i++) { const a = azar() * TAU, r = entre(.15, .5), x = d.p.x + Math.sin(a) * r, z = d.p.z + Math.cos(a) * r; let ok = Math.abs(x) < 2.67 && Math.abs(z) < 2.25; for (let k = 1; k <= 8 && ok; k++) { const u = k / 7, px = mezcla(d.p.x, x, u), pz = mezcla(d.p.z, z, u); ok = solo(d, px, pz, d.p.y) && [[0, 0], [.05, 0], [-.05, 0], [0, .05], [0, -.05]].every(([a, b]) => Math.abs(sala.alto(px + a, d.p.y + .1, pz + b) - d.p.y) < .012); } if (ok) return [mirar(null), correr(x, z, .32), ...husmear(), espera(.3)]; } return null; }
+      if (!enPiso(d)) { for (let i = 0; i < 14; i++) { const a = azar() * TAU, r = entre(.15, .5), x = d.p.x + Math.sin(a) * r, z = d.p.z + Math.cos(a) * r; let ok = Math.abs(x) < 2.67 && Math.abs(z) < 2.25; for (let k = 1; k <= 8 && ok; k++) { const u = k / 7, px = mezcla(d.p.x, x, u), pz = mezcla(d.p.z, z, u); ok = solo(d, px, pz, d.p.y) && [[0, 0], [.05, 0], [-.05, 0], [0, .05], [0, -.05]].every(([a, b]) => Math.abs(sala.alto(px + a, d.p.y + .1, pz + b) - d.p.y) < .012); } if (ok) return [mirar(null), correr(x, z, .16), ...husmear()]; } return null; }
       const q = punto(d); if (!q) return null; const c = camino(d.p.x, d.p.z, q[0], q[1]); if (!c) return null;
-      // Corre a tramos: arranca, se frena, voltea a ver algo y sigue.
-      const m = c.length > 2 ? c[Math.floor(c.length / 2)] : [mezcla(d.p.x, q[0], .5), mezcla(d.p.z, q[1], .5)], v = entre(.45, .8); return [mirar(null), correr(...m, v), ...husmear(), ...(azar() < .5 ? husmear() : []), mirar(null), correr(...q, v), ...husmear(), ...(azar() < .3 ? [brinco(1, 2)] : [])];
+      return [mirar(null), correr(...q, entre(.20, .32)), espera(.5), ...husmear()];
     },
     daruma(d) {
       if (!enPiso(d)) return null; const l = estorbos(), op = []; for (const o of dar) if (o.y < .2 && o.h < .45 && !o.d.preso) for (let i = 0; i < 8; i++) { const a = i * TAU / 8, r = o.h * .43 + d.R * 1.35, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; if (libre(x, z, l.filter(k => Math.hypot(k[0] - o.x, k[1] - o.z) > .01), .07) && solo(d, x, z, 0)) op.push([o, x, z, Math.hypot(x - d.p.x, z - d.p.z) * .4 + azar() + (Math.cos(a) < -.3 ? .6 : 0)]); }
-      if (!op.length) return null; const [o, x, z] = op.sort((a, b) => a[3] - b[3])[0], b = o.d.b.position, chico = o.h < .2; return [mirar(null), correr(x, z, entre(.5, .8)), voltear(() => b), mirar(() => b), espera(entre(.5, 1)), ...(chico ? [topar(o), espera(.9), topar(o), brinco(.8), espera(.9)] : [brinco(1, 3), espera(.8)]), mirar(null)];
+      if (!op.length) return null; const [o, x, z] = op.sort((a, b) => a[3] - b[3])[0], b = o.d.b.position, chico = o.h < .2; return [mirar(null), correr(x, z, entre(.22, .34)), voltear(() => b), mirar(() => b), espera(entre(1.2, 2.2)), ...(chico && azar() < .6 ? [topar(o), espera(1.6)] : [espera(1.2)]), mirar(null)];
     },
     flota(d) {
       const op = sala.perchas.filter(([x, z, y]) => solo(d, x, z, y) && Math.hypot(x - d.p.x, z - d.p.z, y - d.p.y) > .6).sort(() => azar() - .5).slice(0, 3); const q = azar() < (enPiso(d) ? .4 : .75) ? punto(d) : null; if (q) op.unshift([q[0], q[1], 0]); if (!op.length) return null;
-      const [x, z, y] = op[0]; return [mirar(() => V(x, y + .3, z)), voltear(() => ({ x, z })), espera(.25), mirar(null), flotar(x, y, z), posarse(), espera(entre(.3, 1)), ...husmear(), ...husmear()];
+      const [x, z, y] = op[0]; return [mirar(() => V(x, y + .3, z)), voltear(() => ({ x, z })), espera(.5), mirar(null), flotar(x, y, z), posarse(), espera(entre(.8, 1.6)), ...husmear()];
     },
     amigo(d) {
       if (!enPiso(d)) return null; const o = uno(grupo.filter(o => o !== d && !o.plan && enPiso(o) && lejos(o, d.p.x, d.p.z) < 2)); if (!o) return null; const a = Math.atan2(d.p.x - o.p.x, d.p.z - o.p.z), r = (d.R + o.R) * 1.9, x = o.p.x + Math.sin(a) * r, z = o.p.z + Math.cos(a) * r; if (!libre(x, z, estorbos(), .07)) return null;
-      o.plan = [mirar(() => d.p), espera(.5), voltear(() => d.p), espera(1.1), brinco(1, 3), espera(.4), mirar(null)]; return [mirar(() => o.p), correr(x, z, .7), voltear(() => o.p), brinco(1, 3), mecerse(.9), espera(.3), mirar(null)];
+      o.plan = [mirar(() => d.p), espera(.5), voltear(() => d.p), espera(3), mirar(null)]; return [mirar(() => o.p), correr(x, z, .28), voltear(() => o.p), espera(.5), mecerse(1.4), espera(1.2), mirar(null)];
     },
-    fila(d) { if (!enPiso(d)) return null; const o = uno(grupo.filter(o => o !== d && enPiso(o) && o.corre > .4 && lejos(o, d.p.x, d.p.z) < 1.4)); if (!o) return null; let k = 0; const dura = entre(3, 6); return [mirar(null), (d, dt) => { k += dt; const x = o.p.x - Math.sin(o.rumbo) * (o.R + d.R) * 1.8, z = o.p.z - Math.cos(o.rumbo) * (o.R + d.R) * 1.8, l = Math.hypot(x - d.p.x, z - d.p.z); if (l > .05) { girar(Math.atan2(x - d.p.x, z - d.p.z), d, dt); d.meta = acotar(l * 3, 0, .85); } return k > dura || !enPiso(o); }, ...husmear()]; },
-    saluda: d => [mirar('yo'), voltear(() => sala.camara.position), espera(.4), mecerse(1.5), ...(azar() < .5 ? [brinco(1, 2)] : []), espera(.4), mirar(null)],
+    saluda: d => [mirar('yo'), voltear(() => sala.camara.position), espera(.6), mecerse(1.6), espera(.8), mirar(null)],
   };
-  function elegir(d) { const o = (enPiso(d) ? ['explora', 'explora', 'explora', 'daruma', 'daruma', 'flota', 'flota', 'amigo', 'fila', 'saluda'] : ['explora', 'flota', 'flota', 'saluda']).sort(() => azar() - .5); for (const k of o) { if (k === 'saluda' && azar() < .5) continue; const p = planes[k](d); if (p) { d.plan = p; return; } } d.pausa = 1; }
+  /** Se turnan: mientras uno anda en algo, los demás descansan. */
+  function elegir(d) {
+    if (t < silencio || grupo.some(o => o.plan)) { d.pausa = entre(2, 6); return; }
+    const o = (enPiso(d) ? ['explora', 'explora', 'explora', 'daruma', 'daruma', 'flota', 'amigo', 'saluda'] : ['explora', 'flota', 'saluda']).sort(() => azar() - .5); for (const k of o) { const p = planes[k](d); if (p) { d.plan = p; return; } } d.pausa = entre(3, 6);
+  }
   /** Se eriza, brinca y sale volando o corriendo. */
   function asustar(d, x, z, fuerte = true) {
-    d.susto = 1; d.sienta = 0; d.vchata += 7; d.mece = d.topa = 0; soltar(d, 9, .5); d.mira = fuerte ? 'yo' : null; if (d.vuela) return; const l = estorbos(), a0 = Math.atan2(d.p.x - x, d.p.z - z); let q = null, mejor = -1;
+    d.susto = fuerte ? .8 : .5; d.sienta = 0; d.vchata += 4; d.mece = d.topa = 0; soltar(d, 4, .3); d.mira = fuerte ? 'yo' : null; if (d.vuela) return; const l = estorbos(), a0 = Math.atan2(d.p.x - x, d.p.z - z); let q = null, mejor = -1;
     if (enPiso(d)) for (let i = 0; i < 24; i++) { const a = a0 + entre(-1.3, 1.3), r = entre(.5, 1.2), px = d.p.x + Math.sin(a) * r, pz = d.p.z + Math.cos(a) * r, s = Math.hypot(px - x, pz - z); if (s > mejor && pz < 1.8 && libre(px, pz, l, .08) && solo(d, px, pz, 0)) { mejor = s; q = [px, pz]; } }
-    const vuelo = fuerte ? planes.flota(d) : null; d.plan = [...(fuerte ? [brinco(2.1), espera(.12)] : [brinco(1.1)]), ...(fuerte && vuelo ? [mirar(null), ...vuelo.slice(4)] : q ? [mirar(null), correr(...q, 1.15), voltear(() => ({ x, z })), mirar(() => V(x, .1, z)), espera(1.2), mirar(null)] : [espera(.6)])];
+    const vuelo = fuerte ? planes.flota(d) : null; d.plan = [...(fuerte ? [brinco(1.2), espera(.3)] : [brinco(.7)]), ...(fuerte && vuelo ? [mirar(null), ...vuelo.slice(4)] : q ? [mirar(null), correr(...q, .6), voltear(() => ({ x, z })), mirar(() => V(x, .1, z)), espera(1.2), mirar(null)] : [espera(.6)])];
   }
 
   /* ---------- un paso de tiempo ---------- */
   function mover(d, dt) {
     d.meta = 0; const duerme = sueno && !d.plan;
-    if (d.plan) { const r = d.plan[0](d, dt); if (r === 'no') { d.plan = d.vuela ? [posarse()] : null; d.pausa = .4; } else if (r) { d.plan.shift(); if (!d.plan.length) { d.plan = null; d.pausa = entre(.2, 2.2); } } }
+    if (d.plan) { const r = d.plan[0](d, dt); if (r === 'no') { d.plan = d.vuela ? [posarse()] : null; d.pausa = .4; } else if (r) { d.plan.shift(); if (!d.plan.length) { d.plan = null; d.pausa = entre(8, 20); silencio = t + entre(5, 11); } } }
     else if (!duerme && (d.pausa -= dt) < 0) elegir(d);
     // Lo que se mueve cerca los espanta.
     if (enPiso(d) && !d.susto) for (const o of dar) if (o.v > .35 && o.y < .5 && Math.hypot(o.x - d.p.x, o.z - d.p.z) < o.h * .5 + .22) { asustar(d, o.x, o.z, false); break; }
@@ -174,8 +176,8 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
     }
     const paso = d.R * 4.4; d.fase += d.v * dt / paso; d.corre = mezcla(d.corre, d.v > .03 ? 1 : 0, 1 - Math.exp(-dt * 14));
     // Brazos y piernas salen al echarse a andar y se guardan al parar.
-    d.sigue = d.v > .05 && !d.vuela ? .16 : Math.max(0, d.sigue - dt); d.patas = mezcla(d.patas, d.sigue && !d.vuela && d.alza < .03 ? 1 : 0, 1 - Math.exp(-dt * (d.vuela || d.alza ? 26 : 15))); if (d.patas < .01) d.patas = 0; if (d.corre > .5 && (d.tierra -= dt * d.v) < 0) { d.tierra = entre(.05, .16); soltar(d, 1, .12); }
-    if (d.va || d.alza) { d.va -= 9 * dt; d.alza += d.va * dt; if (d.alza <= 0) { if (d.va < -.4) { d.vchata -= 4.5; soltar(d, 3, .25); } d.alza = 0; d.va = 0; } }
+    d.sigue = d.v > .05 && !d.vuela ? .16 : Math.max(0, d.sigue - dt); d.patas = mezcla(d.patas, d.sigue && !d.vuela && d.alza < .03 ? 1 : 0, 1 - Math.exp(-dt * (d.vuela || d.alza ? 26 : 15))); if (d.patas < .01) d.patas = 0; if (d.corre > .5 && (d.tierra -= dt * d.v) < 0) { d.tierra = entre(.25, .6); soltar(d, 1, .08); }
+    if (d.va || d.alza) { d.va -= 9 * dt; d.alza += d.va * dt; if (d.alza <= 0) { if (d.va < -.4) { d.vchata -= 4.5; soltar(d, 1, .15); } d.alza = 0; d.va = 0; } }
     for (let k = 0; k < 2; k++) { const h = dt / 2; d.vchata = (d.vchata - d.chata * 420 * h) * Math.exp(-13 * h); d.chata = acotar(d.chata + d.vchata * h, -.3, .3); }
     d.susto = Math.max(0, d.susto - dt * .9); d.sienta = mezcla(d.sienta, duerme ? 1 : 0, 1 - Math.exp(-dt * 4)); d.parpadeo -= dt; if (d.parpadeo < 0) { d.pest = .16; d.parpadeo = entre(1.2, 5); } d.pest = Math.max(0, d.pest - dt);
   }
@@ -183,7 +185,7 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
   function posar(d, dt) {
     const { R, i } = d, f = d.fase * TAU, pa = d.patas, co = d.corre * pa, vu = d.vuela, resp = Math.sin(t * 3 + i) * .018, sen = d.sienta;
     // Quieto se apoya en el piso como una pelusa; al correr se levanta sobre las piernas y rebota con cada paso.
-    const bote = Math.abs(Math.sin(f)) * .16 * co, c = V(d.p.x, d.p.y + d.alza + R * (mezcla(mezcla(.92, .82, sen), 1.72, pa) + bote + resp + d.chata * .8 + vu * .25 + d.topa * .1), d.p.z).addScaledVector(V(Math.sin(d.rumbo), 0, Math.cos(d.rumbo)), d.topa * R * .7); q1.setFromEuler(e1.set(Math.min(.24, d.v * .34) * co + sen * .06 + d.topa * .35, d.rumbo + d.corre * (1 - pa) * Math.sin(f) * .06, Math.sin(f) * .11 * co - d.omega * .02 + Math.sin(t * 1.6 + i * 2) * .20 * vu + Math.sin(t * 13) * .30 * d.mece, 'YXZ'));
+    const bote = Math.abs(Math.sin(f)) * .16 * co, c = V(d.p.x, d.p.y + d.alza + R * (mezcla(mezcla(.92, .82, sen), 1.72, pa) + bote + resp + d.chata * .8 + vu * .25 + d.topa * .1), d.p.z).addScaledVector(V(Math.sin(d.rumbo), 0, Math.cos(d.rumbo)), d.topa * R * .7); q1.setFromEuler(e1.set(Math.min(.24, d.v * .34) * co + sen * .06 + d.topa * .35, d.rumbo + d.corre * (1 - pa) * Math.sin(f) * .06, Math.sin(f) * .11 * co - d.omega * .02 + Math.sin(t * 1.6 + i * 2) * .20 * vu + Math.sin(t * 6.5) * .16 * d.mece, 'YXZ'));
     if (d.nuevo) { d.antes.copy(c); d.q.copy(q1); } d.q.slerp(q1, d.nuevo ? 1 : 1 - Math.exp(-dt * 22)); const s = 1 + d.chata + resp; M1.compose(c, d.q, aux.set(R / Math.sqrt(s), R * s, R / Math.sqrt(s))); datos.M.value[i].copy(M1);
     // El pelo se peina al revés de como se mueve.
     if (dt > 0) { const ve = c.clone().sub(d.antes).divideScalar(dt).multiplyScalar(-.62).clampLength(0, .62).applyQuaternion(d.q.clone().invert()); d.viento.lerp(ve, 1 - Math.exp(-dt * 9)); } d.antes.copy(c); d.c.copy(c); datos.aire.value[i].set(d.viento.x, d.viento.y - .05, d.viento.z, 1 + d.susto * .55 + vu * .16 - sen * .1);
@@ -213,6 +215,6 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
     t += dt; dar = sala.darumas(); for (const d of grupo) mover(d, dt); pintarTodos(dt); return true;
   }
   /** Al llegar: unos en el piso y otros ya trepados. */
-  function empezar() { dar = sala.darumas(); grupo.forEach((d, i) => { const alto = i % 3 === 2 && sala.perchas.filter(([x, z, y]) => solo(d, x, z, y)); let q = alto?.length ? uno(alto) : null; if (!q) { const x = punto(d); q = x ? [x[0], x[1], 0] : [i * .15 - .5, 1.2, 0]; } d.p.set(q[0], q[2], q[1]); d.rumbo = entre(-.7, .7); d.nuevo = true; }); pintarTodos(0); }
-  return { grupo, paso, empezar, volverALuz() { for (const d of grupo) d.nuevo = true; pintarTodos(0); }, dormidos: () => sueno === 1 && grupo.every(d => !d.plan && d.sienta > .995), planes, asustar(d) { asustar(d, d.p.x + entre(-.1, .1), d.p.z + .1); for (const o of grupo) if (o !== d && lejos(o, d.p.x, d.p.z, d.p.y) < .75) asustar(o, d.p.x, d.p.z, false); } };
+  function empezar() { dar = sala.darumas(); grupo.forEach((d, i) => { const alto = i % 2 === 1 && sala.perchas.filter(([x, z, y]) => solo(d, x, z, y)); let q = alto?.length ? uno(alto) : null; if (!q) { const x = punto(d); q = x ? [x[0], x[1], 0] : [i * .15 - .5, 1.2, 0]; } d.p.set(q[0], q[2], q[1]); d.rumbo = entre(-.7, .7); d.nuevo = true; }); pintarTodos(0); }
+  return { grupo, paso, empezar, calma: () => grupo.every(d => !d.plan && !d.vuela && !d.patas), volverALuz() { for (const d of grupo) d.nuevo = true; pintarTodos(0); }, dormidos: () => sueno === 1 && grupo.every(d => !d.plan && d.sienta > .995), planes, asustar(d) { asustar(d, d.p.x + entre(-.1, .1), d.p.z + .1); for (const o of grupo) if (o !== d && !o.plan && lejos(o, d.p.x, d.p.z, d.p.y) < .75) o.plan = [mirar(() => d.c), espera(1.8), mirar(null)]; } };
 }

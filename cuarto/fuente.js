@@ -256,8 +256,8 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     return b;
   }
   const arriba = new Vec3(0, 1, 0), uu = new Vec3();
-  // Si uno queda atorado contra una orilla, el peso de la base lo termina de levantar.
-  mundo.addEventListener('preStep', () => { for (const d of lista) { const b = d.b; if (b.sleepState === Body.SLEEPING) continue; b.quaternion.vmult(arriba, uu); if (uu.y < .985) { b.angularVelocity.x -= uu.z * .11; b.angularVelocity.z += uu.x * .11; if (b.sleepState && uu.y < .95) b.wakeUp(); } } });
+  // Si uno queda atorado contra una orilla, el peso de la base lo termina de levantar. Si en un rato no puede, se queda como está, para no gastar.
+  mundo.addEventListener('preStep', () => { for (const d of lista) { const b = d.b; if (b.sleepState === Body.SLEEPING) continue; b.quaternion.vmult(arriba, uu); if (uu.y < .985) { b.angularVelocity.x -= uu.z * .11; b.angularVelocity.z += uu.x * .11; if (b.sleepState && uu.y < .95 && (d.terco = (d.terco || 0) + 1) < 600) b.wakeUp(); if (b.velocity.lengthSquared() > .09) d.terco = 0; } else d.terco = 0; } });
   function aCasa(d) { d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.position.set(d.casa.x, d.casa.y + CM * d.h + .001, d.casa.z); d.b.quaternion.setFromEuler(0, d.vuelta, 0); d.b.sleep(); }
 
   /* ---------- en qué sitio va cada uno ---------- */
@@ -528,7 +528,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   }
   luces(); await iluminarBarrio();
   // Los duendes de hollín.
-  const CUANTOS = 9, arte = pintar({ n: CUANTOS, TONO, SOMBRA, uniformes: uDaruma, mancha });
+  const CUANTOS = 4, arte = pintar({ n: CUANTOS, TONO, SOMBRA, uniformes: uDaruma, mancha });
   escena.add(arte.todo); vivos.add(arte.eco);
   // Por dónde no pueden pasar, visto desde arriba (x, z): lo que hay en el piso, las patas de las mesas, la tarima y los muebles.
   const NO_PASA = [...OCUPA.piso.filter(o => o[2] !== .3 || o[0] < 0).map(([x, y, r]) => [x, -y, r]), ...[MESA_A, MESA_B].flatMap(([x, y, rz]) => [-1, 1].map(s => [x - Math.sin(rz) * s * .82, -(y + s * .82), .37, .04])), [.08, -1.632, .81, .57], [1.47, -2.25, .55, .2], [DERECHA - .2, -.535, .2, 1.5]];
@@ -605,9 +605,9 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   const PASO = 1 / 120; let desorden = false, soloDuendes = false, sinTocar = 0, lento = 16;
   function cuadro(ahora) {
     raf = 0; if (!visible) return;
-    // Si solo se mueven los duendes van a toda velocidad, o a la mitad si el celular no alcanza o si nadie toca hace un minuto.
-    if (soloDuendes && !toque && !viaje && antes && ahora - antes < (lento > 21 || sinTocar > 60 ? 30 : 12)) return despertar();
-    if (soloDuendes && sinTocar < 60 && antes && ahora - antes < 200) lento += (ahora - antes - lento) * .03; if (toque || viaje) sinTocar = 0;
+    // Si solo se mueven los duendes van a toda velocidad, o a la mitad si el celular no alcanza o si nadie toca hace un minuto. Si todos descansan bastan 20 cuadros por segundo.
+    if (soloDuendes && !toque && !viaje && antes && ahora - antes < (duendes.calma() ? 46 : lento > 21 || sinTocar > 60 ? 30 : 12)) return despertar();
+    if (soloDuendes && sinTocar < 60 && !duendes.calma() && antes && ahora - antes < 200) lento += (ahora - antes - lento) * .03; if (toque || viaje) sinTocar = 0;
     const dt = Math.min(.05, (ahora - (antes || ahora - 16)) / 1000);
     if (!soloDuendes) contar(ahora); antes = ahora;
     const k = 1 - Math.exp(-dt * 9);
