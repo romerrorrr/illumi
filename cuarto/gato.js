@@ -18,21 +18,21 @@ export async function criar({ url, TONO, SOMBRA, uniformes, luzEn, mancha, hondo
     void main(){
       // Tinta casi negra, con un azul que solo se nota en las orillas, como pintado a pincel.
       vec3 N = normalize(n), V = normalize(cameraPosition - w); float trazo = ru(vec3(o.x * 150., o.y * 34., o.z * 60.)) * .6 + ru(vec3(o.x * 330., o.y * 60., o.z * 120.)) * .4;
-      N = normalize(N + (trazo - .5) * .22 * vec3(1., .2, .6)); vec3 a = vec3(.0055, .0058, .0125) * (.7 + .6 * trazo), emi = vec3(0.);
+      N = normalize(N + (trazo - .5) * .5 * vec3(1., .2, .6)); vec3 a = vec3(.0050, .0050, .0120) * (.35 + 1.3 * trazo), emi = vec3(0.);
       // Los ojos: redondos y separados, un anillo claro alrededor de una pupila enorme.
       vec2 e = vec2(abs(o.x) - .0465, o.y - .238); float la = sign(o.x), rad = length(e * vec2(1.06, 1.)), aa = fwidth(rad) + .0002, frente = step(.15, o.z);
-      float ojo = frente * smoothstep(.0186 + aa, .0186 - aa, rad), abierto = smoothstep(-aa, aa, mix(.024, -.0215, parpado) - e.y - e.x * e.x * 9.);
+      float ojo = frente * smoothstep(.0172 + aa, .0172 - aa, rad), abierto = smoothstep(-aa, aa, mix(.024, -.0215, parpado) - e.y - e.x * e.x * 9.);
       if (ojo > 0.) {
-        vec2 q = e - vec2(mirada.x * la, mirada.y) * .003; float rp = length(q), pupila = smoothstep(.0136 * mirada.z + aa, .0136 * mirada.z - aa, rp);
-        vec3 iris = mix(vec3(.30, .62, .55), vec3(.72, .95, .84), smoothstep(.01, -.016, e.y)) * smoothstep(.0190, .0168, rad); vec3 oj = mix(iris, mix(vec3(.002, .003, .010), vec3(.02, .07, .09), smoothstep(-.002, -.014, q.y)), pupila);
-        float luzOjo = clamp(dot(vec3(r4.x, g4.x, b4.x), vec3(.45)) + .22, .24, 1.), chispa = smoothstep(.0050 + aa, .0050 - aa, length(e - vec2(.0052 * la, .0068))) + .55 * smoothstep(.0021 + aa, .0021 - aa, length(e - vec2(-.0056 * la, -.0062)));
+        vec2 q = e - vec2(mirada.x * la, mirada.y) * .003; float rp = length(q), pupila = smoothstep(.0128 * mirada.z + aa * 1.5, .0128 * mirada.z - aa * 1.5, rp);
+        vec3 iris = mix(vec3(.13, .26, .24), vec3(.50, .66, .54), smoothstep(.012, -.014, e.y + e.x * .5)) * smoothstep(.0180, .0150, rad); vec3 oj = mix(iris, mix(vec3(.002, .003, .010), vec3(.02, .07, .09), smoothstep(-.002, -.014, q.y)), pupila);
+        float luzOjo = clamp(dot(vec3(r4.x, g4.x, b4.x), vec3(.45)) + .22, .24, 1.), chispa = .8 * smoothstep(.0034 + aa, .0034 - aa, length(e - vec2(.0036 * la, .0056)));
         a = mix(a, vec3(.003), ojo * abierto); emi = (oj * .42 + vec3(.85) * chispa) * luzOjo * abierto * ojo;
       }
       vec4 q4 = vec4(1., N); vec3 lu = max(vec3(dot(r4, q4), dot(g4, q4), dot(b4, q4)), 0.) * mix(.6, 1., smoothstep(-.6, .4, N.y));
       float f = pow(1. - max(0., dot(N, V)), 2.2), piel_ = 1. - ojo * abierto; vec3 orilla = vec3(.55, .66, 1.25);
-      vec3 x = a * lu / 3.14159 + (lu * .021 + .0055) * orilla * f * (.55 + .9 * trazo) * piel_ + emi;
-      for (int i = 0; i < 3; i++) { vec3 d = focos[i] - w; float l2 = dot(d, d); d /= sqrt(l2); vec3 H = normalize(d + V); x += kLam * vec3(1., .74, .5) * min(6., fuerza[i] / l2) * smoothstep(.3, .75, d.y) * (max(0., dot(N, d)) * a / 3.14159 + .0035 * pow(max(0., dot(N, H)), 9.) * trazo * piel_); }
-      if (conSol > 0.) { vec4 z = aSol * vec4(w + normalize(n) * .02, 1.); vec3 s3 = z.xyz * .5 + .5, H = normalize(aLuz + V); float s = tapa(fija, s3, .004); x += kSol * s * step(0., dot(N, aLuz)) * (dot(N, aLuz) * a / 3.14159 + .0032 * pow(max(0., dot(N, H)), 8.) * trazo * piel_); }
+      vec3 x = a * lu / 3.14159 + ((lu * .02 + .006) * f + lu * .0011) * orilla * smoothstep(.3, .75, trazo) * 1.6 * piel_ + emi;
+      for (int i = 0; i < 3; i++) { vec3 d = focos[i] - w; float l2 = dot(d, d); d /= sqrt(l2); vec3 H = normalize(d + V); x += kLam * vec3(1., .74, .5) * min(6., fuerza[i] / l2) * smoothstep(.3, .75, d.y) * (max(0., dot(N, d)) * a / 3.14159 + .0016 * pow(max(0., dot(N, H)), 5.) * smoothstep(.4, .8, trazo) * piel_); }
+      if (conSol > 0.) { vec4 z = aSol * vec4(w + normalize(n) * .02, 1.); vec3 s3 = z.xyz * .5 + .5, H = normalize(aLuz + V); float s = tapa(fija, s3, .004); x += kSol * s * step(0., dot(N, aLuz)) * (dot(N, aLuz) * a / 3.14159 + .0016 * pow(max(0., dot(N, H)), 5.) * smoothstep(.4, .8, trazo) * piel_); }
       gl_FragColor = vec4(tono(x), 1.);
     }`;
   const piel = new Mesh(g, new ShaderMaterial({ uniforms: comunes, vertexShader: `${PIEL} varying vec3 n, w, o; void main(){ o = position; mat4 b = piel(); vec4 p = modelMatrix * (b * vec4(position, 1.)); w = p.xyz; n = normalize(mat3(modelMatrix) * (mat3(b) * normal)); gl_Position = projectionMatrix * viewMatrix * p; }`, fragmentShader: FRAG }));
@@ -71,8 +71,8 @@ export async function criar({ url, TONO, SOMBRA, uniformes, luzEn, mancha, hondo
     const b = Math.sin(f * TAU * 2) * .0032 * an, vaiven = Math.sin(f * TAU) * .0055 * an;
     const inc = -(s * 1.02) + S.sube, alto = mezcla(.15, .079, s) - ag * .045 + b + vu * .012;
     const Qc = giro(inc * 1.02, vaiven * 7, Math.sin(f * TAU) * .045 * an), Qr = giro(inc, 0, 0), Qp = giro(inc * .94 - vu * .08, -vaiven * 7, -Math.sin(f * TAU) * .035 * an);
-    const pel = V(vaiven, alto, mezcla(-.075, -.05, s)); pon('cadera', pel, Qc, 1 + .34 * s);
-    const r = P0[N.raiz].clone().sub(P0[N.cadera]).applyQuaternion(Qr).add(pel); pon('raiz', r, Qr, 1 + .24 * s);
+    const pel = V(vaiven, alto, mezcla(-.075, -.05, s)); pon('cadera', pel, Qc, 1 + .46 * s);
+    const r = P0[N.raiz].clone().sub(P0[N.cadera]).applyQuaternion(Qr).add(pel); pon('raiz', r, Qr, 1 + .3 * s);
     const pe = P0[N.pecho].clone().sub(P0[N.raiz]).multiplyScalar(1 + vu * .22 + s * .12).applyQuaternion(Qr).add(r); pe.x -= vaiven * 1.6; pe.y += resp; pon('pecho', pe, Qp, 1 + .1 * s);
     const cu = giro(inc * .42 + S.cabeceo * .4, S.giraCabeza * .42, 0); pon('cuello', hijo('pecho', 'cuello'), cu);
     const ca = giro(S.cabeceo + Math.sin(f * TAU * 2 + .6) * .022 * an, S.giraCabeza, S.ladea); pon('cabeza', hijo('cuello', 'cabeza'), ca);
@@ -92,9 +92,9 @@ export async function criar({ url, TONO, SOMBRA, uniformes, luzEn, mancha, hondo
       const u = i / 8, o = Math.sin(t * 1.7 - u * 3) * (.08 + u * .3) * (.55 + S.cola);
       const e = .3 + 1.45 * u - an * .1 + ag * .25 - vu * 1.1 * u, alza = V(o, Math.sin(e), -Math.cos(e)).normalize();
       const g = .15 + 2.75 * suave(u * .85 + .08) + (u > .5 ? o * .5 : 0), roza = V(Math.sin(g), i < 2 ? -.75 : u > .85 ? .25 + Math.max(0, o) * 1.6 : 0, -Math.cos(g)).normalize();
-      const c = -1.5 * suave(Math.min(1, u / .3)) + 1.05 * suave(acotar((u - .62) / .38, 0, 1)), cae = V(o * .8 + .75 * suave(acotar((u - .45) / .55, 0, 1)), Math.sin(c), -Math.cos(c) * (u > .4 ? .25 : 1)).normalize();
+      const c = -1.5 * suave(Math.min(1, u / .3)) + 1.5 * suave(acotar((u - .62) / .38, 0, 1)), cae = V(o * .8 + .75 * suave(acotar((u - .45) / .55, 0, 1)), Math.sin(c), -Math.cos(c) * (u > .4 ? .25 : 1)).normalize();
       const dir = alza.lerp(roza.lerp(cae, cu_).normalize(), s).normalize(), er = .3 + 1.45 * u;
-      pon('c' + (i + 1), p, giroCola = new Quaternion().setFromUnitVectors(V(0, Math.sin(er), -Math.cos(er)).applyQuaternion(giroCola), dir).multiply(giroCola)); p = p.clone().addScaledVector(dir, .034); if (s > 0 && cu_ < .02) p.y = Math.max(p.y, .0185 * s);
+      pon('c' + (i + 1), p, giroCola = new Quaternion().setFromUnitVectors(V(0, Math.sin(er), -Math.cos(er)).applyQuaternion(giroCola), dir).multiply(giroCola)); p = p.clone().addScaledVector(dir, .034); if (s > 0 && cu_ < .02) p.y = Math.max(p.y, .026 * s);
     }
     const M = mancha5[4]; M.position.set(0, .003, mezcla(0, -.02, s)); M.scale.set(mezcla(.2, .27, s), 1, mezcla(.38, .3, s)); 
     todo.position.copy(S.p); todo.rotation.y = S.rumbo; eco.position.copy(S.p); eco.rotation.y = S.rumbo; eco.updateMatrixWorld(); manchas.position.set(S.p.x, S.piso, S.p.z); manchas.rotation.y = S.rumbo; const aire = acotar(1 - (S.p.y - S.piso) * 3, 0, 1); mM.opacity = .85 * aire;
@@ -169,7 +169,7 @@ export function vida(gato, sala, { quieto = false, azar = Math.random } = {}) {
     // La mirada: a un punto, a quien está viendo, o al frente.
     let gy = 0, gx = 0; const m = mira === 'yo' ? sala.camara.position : mira?.();
     if (m) { const c = gato.cabeza(), dx = m.x - c.x, dz = m.z - c.z; gy = acotar(gira(S.rumbo, Math.atan2(dx, dz)), S.sienta > .8 ? -1.72 : -1, S.sienta > .8 ? 1.72 : 1); gx = acotar(-Math.atan2(m.y - c.y, Math.hypot(dx, dz)), -.5, .55); }
-    const k = 1 - Math.exp(-dt * 5.5), y0 = S.giraCabeza, x0 = S.cabeceo; S.giraCabeza = acerca(S.giraCabeza, gy, k); S.cabeceo = acerca(S.cabeceo, gx, k); if (!S.zarpa) S.ladea = acerca(S.ladea, mira === 'yo' && S.sienta > .8 ? (gy < 0 ? -.42 : .42) : 0, k * .7); S.cuelga = acerca(S.cuelga, S.p.y > .1 && S.sienta > .4 && S.piso > .1 ? 1 : 0, k * .6); if (Math.abs(S.giraCabeza - y0) + Math.abs(S.cabeceo - x0) > .0006 || Math.abs(S.cuelga - Math.round(S.cuelga)) > .01) vivo = true;
+    const k = 1 - Math.exp(-dt * 5.5), y0 = S.giraCabeza, x0 = S.cabeceo; S.giraCabeza = acerca(S.giraCabeza, gy, k); S.cabeceo = acerca(S.cabeceo, gx, k); if (!S.zarpa) S.ladea = acerca(S.ladea, mira === 'yo' && S.sienta > .8 ? (gy < 0 ? -.62 : .62) : 0, k * .7); S.cuelga = acerca(S.cuelga, S.p.y > .1 && S.sienta > .4 && S.piso > .1 ? 1 : 0, k * .6); if (Math.abs(S.giraCabeza - y0) + Math.abs(S.cabeceo - x0) > .0006 || Math.abs(S.cuelga - Math.round(S.cuelga)) > .01) vivo = true;
     parpadeo -= dt; if (parpadeo < 0) { pestana = .26; parpadeo = mezcla(2.6, 6.5, azar()); if (azar() < .4) S.oreja = azar() < .5 ? 1 : -1; if (azar() < .6) cola = 1.6; }
     if (pestana > 0) { pestana -= dt; vivo = true; } const cierra = pestana > 0 ? Math.sin(Math.PI * (1 - pestana / .26)) : 0; S.parpado = cierra; S.oreja = pestana > 0 ? S.oreja : 0;
     // Quieto, la cola solo se mueve de a ratos.
