@@ -564,11 +564,12 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   caja.append(lienzo, letreros);
 
   /* ---------- cámara ---------- */
-  // Si el celular se queda corto, baja la nitidez antes que la fluidez.
-  let calidad = 2, cuadros = [], antes = 0, resto = 0, maxYaw = .4, maxPit = .05;
+  // Si el equipo se queda corto baja la nitidez, pero solo mientras algo se mueve: en reposo siempre se ve nítido.
+  const NITIDO = 2; let calidad = NITIDO, puesta = NITIDO, previo = 0, sirve = true, reposo = 0, cuadros = [], antes = 0, resto = 0, maxYaw = .4, maxPit = .05;
+  function enfocar(q) { puesta = q; pintor.setPixelRatio(Math.min(devicePixelRatio, q)); pintor.setSize(W, H, false); }
   function medir() {
     W = caja.clientWidth || 1; H = caja.clientHeight || 1;
-    pintor.setPixelRatio(Math.min(devicePixelRatio, calidad)); pintor.setSize(W, H, false);
+    enfocar(puesta);
     camara.aspect = W / H; const v = W < H ? 62 : Math.min(58, 2 * Math.atan(Math.tan(31 * Math.PI / 180) / camara.aspect) * 180 / Math.PI + 4);
     camara.fov = v; camara.updateProjectionMatrix();
     const medioH = Math.atan(Math.tan(v * Math.PI / 360) * camara.aspect), medioV = v * Math.PI / 360;
@@ -577,8 +578,9 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   function contar(ahora) {
     if (antes && ahora - antes < 400) cuadros.push(ahora - antes);
     if (cuadros.length < 50) return;
-    if (cuadros.reduce((x, y) => x + y) / cuadros.length > 26 && calidad > 1) { calidad -= .5; medir(); }
-    cuadros = [];
+    // El cuadro típico, no el promedio: unos tirones al abrir no cuentan. Si bajar no ayudó, se devuelve y no insiste.
+    const tipico = cuadros.sort((x, y) => x - y)[25]; cuadros = []; if (tipico <= 26 || !sirve || devicePixelRatio <= 1) return;
+    if (previo && tipico > previo * .85) { calidad = Math.min(NITIDO, calidad + .5); sirve = false; } else if (calidad > 1.5) { previo = tipico; calidad -= .5; }
   }
   const mira = new Vector3(), v = new Vector3(), RUMBO = MIRA.clone().sub(ENTRADA), PIT0 = Math.atan2(RUMBO.y, -RUMBO.z);
   function acomodar() {
@@ -629,6 +631,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (paseando) { sinTocar += dt; if (comun.conSol.value && !activos) sombrear(); }
     if (mecidos.size) { volver(dt); sigue = true; }
     soloDuendes = paseando && !sigue; sigue ||= paseando;
+    reposo = soloDuendes ? reposo + dt : 0; const q = !sigue || reposo > .25 ? NITIDO : sigue && !soloDuendes ? calidad : puesta; if (q !== puesta) enfocar(q);
     acomodar(); rotular(); rotularNuevo(); pintor.render(escena, camara);
     if (f && f.t === 1) f.fin?.();
     if (sigue) despertar(); else antes = 0;
