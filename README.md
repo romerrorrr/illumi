@@ -11,3 +11,5 @@ El cuarto en 3D está en `cuarto/`. `fuente.js` se empaca con esbuild en `cuarto
     npx esbuild cuarto/fuente.js --bundle --format=esm --minify --legal-comments=none --outfile=cuarto/cuarto.js
 
 Necesita `three` y `cannon-es`. Las luces y las formas de `cuarto/modelo/` salen de Blender, con los programas de `cuarto/blender/`. Si cambian, sube también `ESTUDIO` en `sw.js`.
+
+Cada capa se ve desde la entrada, así que lo que un objeto tapa toma su color. Por eso lo alto (capa 2) va aparte de lo bajo (capa 4), y lo que está acostado en las mesas (capa 5) se hornea desde arriba: `hornear.py mesas,4` y luego `empacar.py capa4 mesas`.

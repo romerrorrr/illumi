@@ -24,7 +24,7 @@ def mete(_n,**arrs):
 def cuant(P):
     a=P.min(0);b=P.max(0);return np.round((P-a)/(b-a)*65535).astype('u2'),[float(x) for x in a],[float(x) for x in b-a]
 tr=lambda P:np.stack([P[:,0],P[:,2],-P[:,1]],1)
-for k in range(4):
+for k in range(6):
     P,I=suelda(*junta([o for o in S.objects if o.type in('MESH','CURVE') and o.get('capa',0)==k]));q,a,s=cuant(tr(P));I=I.astype('u4' if len(P)>65535 else 'u2');mete(f'capa{k}',p=q,i=I);hdr[f'capa{k}'].update(a=a,s=s);print('capa',k,len(P),len(I)//3)
 # Daruma suelto, con su dibujo
 for n,r in(('g',1),('m',.32),('p',.085)):
