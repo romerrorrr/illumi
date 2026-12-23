@@ -1,5 +1,5 @@
-// Los duendes de hollín del Taller: bolitas de pelusa negra con ojos enormes y patas de alambre. Corren, curiosean, flotan y se asustan si los tocas.
-import { Group, Mesh, InstancedMesh, InstancedBufferGeometry, BufferAttribute, PlaneGeometry, SphereGeometry, IcosahedronGeometry, ShaderMaterial, MeshBasicMaterial, Matrix4, Vector3, Vector4, Quaternion, Euler, CatmullRomCurve3, DoubleSide } from 'three';
+// Los duendes de hollín del Taller: bolitas de polvo con ojos enormes. Solo sacan brazos y piernas para correr; quietos o flotando son pura pelusa.
+import { Group, Mesh, Points, InstancedMesh, BufferGeometry, InstancedBufferGeometry, BufferAttribute, PlaneGeometry, SphereGeometry, IcosahedronGeometry, ShaderMaterial, MeshBasicMaterial, Matrix4, Vector3, Vector4, Quaternion, Euler, CatmullRomCurve3, DoubleSide } from 'three';
 
 const V = (x, y, z) => new Vector3(x, y, z), suave = t => t * t * (3 - 2 * t), acotar = (n, a, b) => Math.min(b, Math.max(a, n)), mezcla = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2, ARRIBA = V(0, 1, 0);
 const gira = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -7,55 +7,64 @@ const gira = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d
 /* ---------- cómo se ven ---------- */
 // Todos se dibujan juntos: cada pieza (bola, pelos, ojos, patas) es una sola malla repetida, y cada duende lee sus datos por número.
 export function pintar({ n, TONO, SOMBRA, uniformes, mancha }) {
-  const arreglo = (k, f) => Array.from({ length: k }, f), datos = { M: { value: arreglo(n, () => new Matrix4()) }, r4: { value: arreglo(n, () => new Vector4()) }, g4: { value: arreglo(n, () => new Vector4()) }, b4: { value: arreglo(n, () => new Vector4()) }, aire: { value: arreglo(n, () => new Vector4(0, 0, 0, 1)) }, ojo: { value: arreglo(n, () => new Vector4(0, 0, 0, 1)) }, pt: { value: arreglo(n * 12, () => new Vector3()) }, px: { value: .001 }, reloj: { value: 0 } };
+  const arreglo = (k, f) => Array.from({ length: k }, f), datos = { M: { value: arreglo(n, () => new Matrix4()) }, r4: { value: arreglo(n, () => new Vector4()) }, g4: { value: arreglo(n, () => new Vector4()) }, b4: { value: arreglo(n, () => new Vector4()) }, aire: { value: arreglo(n, () => new Vector4(0, 0, 0, 1)) }, ojo: { value: arreglo(n, () => new Vector4(0, 0, 0, 1)) }, pt: { value: arreglo(n * 12, () => new Vector3()) }, pata: { value: new Float32Array(n) }, px: { value: .001 }, reloj: { value: 0 } };
   const u = { ...uniformes, ...datos }, N = `#define N ${n}\n`;
   const VERT = `${N} uniform mat4 M[N]; uniform vec4 r4[N], g4[N], b4[N], aire[N], ojo[N]; uniform float px, reloj; varying vec4 vr, vg, vb; varying vec3 n, w; void luces(){ vr = r4[gl_InstanceID]; vg = g4[gl_InstanceID]; vb = b4[gl_InstanceID]; }`;
   const LUZ = `varying vec4 vr, vg, vb; varying vec3 n, w; uniform vec3 aLuz, kSol, kLam, focos[3]; uniform float fuerza[3], conSol; ${TONO} ${SOMBRA}
     vec3 luz(vec3 N, float envuelve){ vec4 q = vec4(1., N); vec3 e = max(vec3(dot(vr, q), dot(vg, q), dot(vb, q)), 0.);
       for (int i = 0; i < 3; i++) { vec3 d = focos[i] - w; float l2 = dot(d, d); d /= sqrt(l2); e += kLam * vec3(1., .74, .5) * min(6., fuerza[i] / l2) * smoothstep(.3, .75, d.y) * max(0., (dot(N, d) + envuelve) / (1. + envuelve)); }
       if (conSol > 0.) { vec4 z = aSol * vec4(w, 1.); e += kSol * tapa(fija, z.xyz * .5 + .5, .012) * max(0., (dot(N, aLuz) + envuelve) / (1. + envuelve)); } return e; }`;
-  const todo = new Group(), pieza = (geo, vert, frag, lado) => { const g = new InstancedBufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.instanceCount = n; const m = new Mesh(g, new ShaderMaterial({ side: lado, uniforms: u, vertexShader: VERT + vert, fragmentShader: LUZ + frag })); m.frustumCulled = false; todo.add(m); return m; };
-  // El centro de la pelusa: oscuro, con la luz muy apagada.
-  const bola = pieza(new IcosahedronGeometry(.74, 5), 'void main(){ luces(); mat4 m = M[gl_InstanceID]; vec4 p = m * vec4(position, 1.); w = p.xyz; n = normalize(mat3(m) * position); gl_Position = projectionMatrix * viewMatrix * p; }',
-    'void main(){ vec3 N = normalize(n); gl_FragColor = vec4(tono(luz(N, .3) * vec3(.0105, .0100, .0110) / 3.14159), 1.); }');
+  const todo = new Group(), pieza = (geo, vert, frag, lado, extra) => { const g = new InstancedBufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.instanceCount = n; const m = new Mesh(g, new ShaderMaterial({ ...extra, side: lado, uniforms: u, vertexShader: VERT + vert, fragmentShader: LUZ + frag })); m.frustumCulled = false; todo.add(m); return m; };
+  // El centro de la pelusa: polvo apretado, disparejo, casi negro.
+  const RUIDO = 'float az(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float ru(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(az(i), az(i + vec3(1,0,0)), f.x), mix(az(i + vec3(0,1,0)), az(i + vec3(1,1,0)), f.x), f.y), mix(mix(az(i + vec3(0,0,1)), az(i + vec3(1,0,1)), f.x), mix(az(i + vec3(0,1,1)), az(i + vec3(1,1,1)), f.x), f.y), f.z); }';
+  const bola = pieza(new IcosahedronGeometry(.70, 5), 'varying vec3 o; void main(){ luces(); o = position + float(gl_InstanceID) * 3.; mat4 m = M[gl_InstanceID]; vec4 p = m * vec4(position, 1.); w = p.xyz; n = normalize(mat3(m) * position); gl_Position = projectionMatrix * viewMatrix * p; }',
+    `varying vec3 o; ${RUIDO} void main(){ float g = ru(o * 7.) * .6 + ru(o * 19.) * .4; vec3 N = normalize(n); gl_FragColor = vec4(tono(luz(N, .45) * vec3(.0112, .0106, .0110) * (.45 + 1.1 * g) / 3.14159), 1.); }`);
   bola.onBeforeRender = (r, _, c) => { const t = r.getRenderTarget(); datos.px.value = 2 / (c.projectionMatrix.elements[5] * (t ? t.height : r.domElement.height)); };
-  // Los pelitos: tiras muy finas que salen hacia todos lados, tiemblan y se peinan con el viento de la carrera.
+  // La pelusa: miles de fibras cortas, finas y rizadas que se deshacen hacia la punta, y unas cuantas largas y sueltas. Tiemblan y se peinan con el viento.
   let semilla = 7; const azar = () => (semilla = semilla * 16807 % 2147483647) / 2147483647, OJOS = [V(.315, .17, .66), V(-.315, .17, .66)];
-  const p = [], d = [], ix = [], CUANTOS = 1000;
-  for (let i = 0; i < CUANTOS; i++) {
-    const y = 1 - 2 * (i + .5) / CUANTOS, r = Math.sqrt(1 - y * y), a = i * 2.39996 + azar() * .5, q = V(Math.cos(a) * r, y, Math.sin(a) * r); if (OJOS.some(o => o.clone().normalize().angleTo(q) < .41)) continue;
-    const largo = mezcla(.24, .60, azar() ** 1.5), k = p.length / 4, s = azar();
-    for (const [t, l] of [[0, -1], [0, 1], [.5, -1], [.5, 1], [1, 0]]) { p.push(t, l, largo, s); d.push(q.x, q.y, q.z); } ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
+  const p = [], d = [], ix = [], FIBRAS = 3400, TR = 5;
+  for (let i = 0; i < FIBRAS; i++) {
+    const y = 1 - 2 * (i + .5) / FIBRAS, r = Math.sqrt(1 - y * y), a = i * 2.39996 + azar() * .6, q = V(Math.cos(a) * r, y, Math.sin(a) * r); if (OJOS.some(o => o.clone().normalize().angleTo(q) < .40)) continue;
+    const suelta = azar() < .025, largo = suelta ? mezcla(.46, .62, azar()) : mezcla(.17, .42, azar() ** 1.3), k = p.length / 4, s = azar();
+    for (let t = 0; t <= TR; t++) { for (const l of t < TR ? [-1, 1] : [0]) { p.push(t / TR, l, largo, s); d.push(q.x, q.y, q.z); } if (t && t < TR) ix.push(k + t * 2 - 2, k + t * 2 - 1, k + t * 2, k + t * 2, k + t * 2 - 1, k + t * 2 + 1); }
+    ix.push(k + TR * 2 - 2, k + TR * 2 - 1, k + TR * 2);
   }
   const hacer = (at, indice) => { const g = new InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, new BufferAttribute(new Float32Array(at[k][0]), at[k][1])); g.setIndex(indice); return g; };
-  pieza(hacer({ position: [d, 3], pelo: [p, 4] }, ix), `attribute vec4 pelo; varying float punta; void main(){
-      luces(); mat4 m = M[gl_InstanceID]; vec4 a = aire[gl_InstanceID]; float t = pelo.x, s = pelo.w * 6.2832; punta = t; vec3 q = position; vec3 tiembla = vec3(sin(reloj * 9. + s * 5.), sin(reloj * 11. + s * 9.), sin(reloj * 10. + s * 13.)) * .055;
-      vec3 c = q * (.64 + pelo.z * a.w * t) + (tiembla + a.xyz * (.6 + .8 * pelo.w) + cross(q, vec3(sin(s), cos(s), sin(s * 2.))) * .22) * t * t * (pelo.z + .25);
-      vec4 g = m * vec4(c, 1.); vec3 dir = normalize(mat3(m) * q), ver = normalize(cameraPosition - g.xyz), lado = normalize(cross(dir, ver) + 1e-5); float R = length(m[1].xyz), an = max(.023 * R * (1. - t * .8), px * distance(cameraPosition, g.xyz) * .42 * (1. - t * .5));
-      w = g.xyz + lado * pelo.y * an * step(t, .9); n = normalize(dir + ver * .35); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    'varying float punta; void main(){ vec3 a = mix(vec3(.0060, .0058, .0064), vec3(.034, .032, .034), punta * punta); gl_FragColor = vec4(tono(luz(normalize(n), .5) * a / 3.14159), 1.); }', DoubleSide);
+  pieza(hacer({ position: [d, 3], pelo: [p, 4] }, ix), `attribute vec4 pelo; varying vec3 fibra; void main(){
+      luces(); mat4 m = M[gl_InstanceID]; vec4 a = aire[gl_InstanceID]; float t = pelo.x, s = pelo.w * 6.2832, L = pelo.z; vec3 q = position, t1 = normalize(cross(q, vec3(sin(s * 7.), cos(s * 5.), sin(s * 3.)))), t2 = cross(q, t1);
+      vec3 tiembla = vec3(sin(reloj * 5. + s * 5.), sin(reloj * 6. + s * 9.), sin(reloj * 5.5 + s * 13.)) * .05;
+      vec3 c = q * (.60 + L * a.w * t * (1. - .22 * t)) + (t1 * sin(t * (1.8 + 2.4 * fract(s * 3.7)) + s) - t1 * sin(s) + t2 * t * (fract(s * 5.3) - .5) * 1.7) * L * .50 + (tiembla + a.xyz * (.5 + .9 * pelo.w)) * t * t * (L + .22);
+      vec4 g = m * vec4(c, 1.); vec3 dir = normalize(mat3(m) * q), ver = normalize(cameraPosition - g.xyz), eje = normalize(mat3(m) * (q + t2 * (fract(s * 5.3) - .5) * .8)), lado = normalize(cross(eje, ver) + 1e-5); float R = length(m[1].xyz), fino = .0088 * R * (1. - t * .4), an = max(fino, px * distance(cameraPosition, g.xyz) * .5);
+      w = g.xyz + lado * pelo.y * an; n = normalize(dir + ver * .25 + lado * pelo.y * .3); fibra = vec3(t, clamp(fino / an * 1.6, .30, 1.), fract(s * 9.1)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+    `varying vec3 fibra; void main(){ float t = fibra.x; vec3 a = mix(vec3(.0062, .0059, .0062), vec3(.037, .0345, .034), t * t) * (.65 + .7 * fibra.z); gl_FragColor = vec4(tono(luz(normalize(n), .6) * a / 3.14159), (1. - .92 * smoothstep(.15, 1., t)) * mix(1., fibra.y, smoothstep(0., .5, t))); }`, DoubleSide, { alphaToCoverage: true });
+  // Un velo de polvo alrededor, para que la orilla se deshaga en vez de cortarse.
+  const velo = pieza(new PlaneGeometry(2, 2), 'varying vec3 o; void main(){ luces(); mat4 m = M[gl_InstanceID]; vec3 c = m[3].xyz, z = normalize(cameraPosition - c), x = normalize(cross(vec3(0., 1., 0.), z)), y = cross(z, x); float R = length(m[1].xyz); o = vec3(position.xy * 1.16, float(gl_InstanceID)); w = c + (x * position.x + y * position.y) * R * 1.16; n = normalize(x * position.x + y * position.y + z * .5); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
+    `varying vec3 o; uniform float reloj; ${RUIDO} void main(){ float r = length(o.xy), g = ru(vec3(o.xy * 5., o.z * 7. + reloj * .25)) * .6 + ru(vec3(o.xy * 13., o.z * 3. - reloj * .3)) * .4, a = smoothstep(1.14, .66, r + (g - .5) * .34) * .5; if (a < .01) discard; gl_FragColor = vec4(tono(luz(normalize(n), .6) * vec3(.017, .016, .016) / 3.14159), a); }`, DoubleSide, { transparent: true, depthWrite: false }); velo.renderOrder = 2;
   // Los ojos: dos platos blancos casi pegados, con una pupila chiquita que sigue lo que le interesa.
   const op = [], on = [], oi = [], esfera = new SphereGeometry(1, 28, 18, 0, TAU, 0, 1.5).rotateX(Math.PI / 2);
   OJOS.forEach((o, i) => { const k = op.length / 4, e = esfera.attributes.position; for (let j = 0; j < e.count; j++) { op.push(e.getX(j), e.getY(j), e.getZ(j), i ? -1 : 1); on.push(0, 0, 0); } for (const j of esfera.index.array) oi.push(j + k); });
   pieza(hacer({ position: [on, 3], plato: [op, 4] }, oi), `attribute vec4 plato; varying vec3 q; varying vec4 mi; void main(){ luces(); mat4 m = M[gl_InstanceID]; mi = ojo[gl_InstanceID]; q = plato.xyz; float s = plato.w; vec3 eje = normalize(vec3(s * .30, .13, 1.)), x = normalize(cross(vec3(0., 1., 0.), eje)), y = cross(eje, x); mat3 b = mat3(x, y, eje);
       vec4 p = m * vec4(vec3(s * .315, .17, .70) + b * (q * vec3(.292, .305 , .20)), 1.); w = p.xyz; n = normalize(mat3(m) * (b * (q / vec3(1., 1., .7)))); gl_Position = projectionMatrix * viewMatrix * p; }`,
     `varying vec3 q; varying vec4 mi; void main(){ vec3 N = normalize(n); float aa = fwidth(q.y) + .004; vec3 e = luz(N, .6), V_ = normalize(cameraPosition - w); float r = length(q.xy);
-      vec2 c = q.xy - mi.xy; float ap = fwidth(length(c)) + .004, pu = smoothstep(.27 * mi.w + ap, .27 * mi.w - ap, length(c)); vec3 a = mix(vec3(.80, .775, .69), vec3(.55, .50, .42), smoothstep(.72, 1., r)); a = mix(a, vec3(.006), pu);
-      vec3 x = (e + .10) * a / 3.14159 * mix(.72, 1.05, smoothstep(.95, -.1, q.y)); x += (e * .10 + .02) * smoothstep(.09 + aa, .09 - aa, length(q.xy - mi.xy - vec2(-.10, .11))) * step(.5, pu);
+      vec2 c = q.xy - mi.xy; float ap = fwidth(length(c)) + .004, pu = smoothstep(.52 * mi.w + ap, .52 * mi.w - ap, length(c)); vec3 a = mix(vec3(.80, .775, .69), vec3(.55, .50, .42), smoothstep(.72, 1., r)); a = mix(a, vec3(.006), pu);
+      vec3 x = (e + .10) * a / 3.14159 * mix(.72, 1.05, smoothstep(.95, -.1, q.y)); x += (e * .22 + .05) * (smoothstep(.125 + aa, .125 - aa, length(q.xy - mi.xy - vec2(-.17, .18) * mi.w)) + .35 * smoothstep(.055 + aa, .055 - aa, length(q.xy - mi.xy - vec2(.16, -.17) * mi.w)));
       float parp = max(smoothstep(-aa, aa, q.y - mix(1.05, -.26, mi.z) + q.x * q.x * .12), smoothstep(-aa, aa, mix(-1.05, -.16, mi.z) - q.y)); x = mix(x, e * vec3(.012) / 3.14159, parp); gl_FragColor = vec4(tono(x), 1.); }`);
-  // Brazos y piernas: un trazo curvo de la cadera a la punta, con tres deditos.
+  // Brazos y piernas: un trazo de la cadera a la punta, con tres deditos. `pata` dice cuánto se asoman.
   const tp = [], ti = [], tira = (m, dedo, k) => { const b = tp.length / 4; for (let i = 0; i <= k; i++) { for (const l of [-1, 1]) tp.push(m, dedo, i / k, l); if (i) ti.push(b + i * 2 - 2, b + i * 2 - 1, b + i * 2, b + i * 2, b + i * 2 - 1, b + i * 2 + 1); } };
   for (let m = 0; m < 4; m++) { tira(m, 0, 12); for (let j = 1; j < 4; j++) tira(m, j, 1); }
-  pieza(hacer({ position: [tp.flatMap((_, i) => i % 4 ? [] : [0, 0, 0]), 3], trazo: [tp, 4] }, ti), `attribute vec4 trazo; uniform vec3 pt[N * 12]; void main(){
-      luces(); mat4 m = M[gl_InstanceID]; int k = gl_InstanceID * 12 + int(trazo.x + .5) * 3; vec3 A = pt[k], K = pt[k + 1], F = pt[k + 2], C = 2. * K - (A + F) * .5, p, tg; float t = trazo.z, R = length(m[1].xyz), an = .040;
+  pieza(hacer({ position: [tp.flatMap((_, i) => i % 4 ? [] : [0, 0, 0]), 3], trazo: [tp, 4] }, ti), `attribute vec4 trazo; uniform vec3 pt[N * 12]; uniform float pata[N]; void main(){
+      luces(); float sale = pata[gl_InstanceID]; if (sale < .03) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 m = M[gl_InstanceID]; int k = gl_InstanceID * 12 + int(trazo.x + .5) * 3; vec3 A = pt[k], K = pt[k + 1], F = pt[k + 2], C = 2. * K - (A + F) * .5, p, tg; float t = trazo.z, R = length(m[1].xyz), an = .040;
       if (trazo.y < .5) { p = mix(mix(A, C, t), mix(C, F, t), t); tg = mix(C - A, F - C, t); }
-      else { vec3 baja = normalize(F - C), fr = normalize(vec3(m[2].x, 0., m[2].z)), la = vec3(fr.z, 0., -fr.x); float j = trazo.y - 2.; vec3 dd = trazo.x < 1.5 ? normalize(fr + la * j * .85 + vec3(0., -.05, 0.)) : normalize(baja + normalize(cross(baja, cameraPosition - F)) * j * .75); tg = dd; p = F + dd * R * .27 * t; an = .030 * (1. - t * .5); }
-      vec3 ver = normalize(cameraPosition - p), lado = normalize(cross(tg, ver) + 1e-6); w = p + lado * trazo.w * max(an * R, px * distance(cameraPosition, p) * .55); n = normalize(ver + lado * trazo.w * .7 + vec3(0., .4, 0.)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+      else { vec3 baja = normalize(F - C), fr = normalize(vec3(m[2].x, 0., m[2].z)), la = vec3(fr.z, 0., -fr.x); float j = trazo.y - 2.; vec3 dd = trazo.x < 1.5 ? normalize(fr + la * j * .85 + vec3(0., -.05, 0.)) : normalize(baja + normalize(cross(baja, cameraPosition - F)) * j * .75); tg = dd; p = F + dd * R * .19 * t * sale; an = .030 * (1. - t * .5); }
+      vec3 ver = normalize(cameraPosition - p), lado = normalize(cross(tg, ver) + 1e-6); w = p + lado * trazo.w * max(an * R * min(1., sale * 1.6), px * distance(cameraPosition, p) * .55); n = normalize(ver + lado * trazo.w * .7 + vec3(0., .4, 0.)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
     'void main(){ gl_FragColor = vec4(tono(luz(normalize(n), .4) * vec3(.010, .0095, .010) / 3.14159), 1.); }', DoubleSide);
   // Sombras: una mancha en lo que pisan y, con sol, la bola en el mapa de sombras.
   const eco = new InstancedMesh(new SphereGeometry(.92, 14, 10), new ShaderMaterial({ side: DoubleSide, vertexShader: 'void main(){ gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }' }), n); eco.frustumCulled = false;
   const manchas = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: mancha, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), n); manchas.frustumCulled = false; manchas.renderOrder = 1; todo.add(manchas);
-  return { todo, eco, manchas, datos };
+  // Motas de polvo que sueltan al correr, al caer y al asustarse.
+  const MOTAS = 90, pos = new Float32Array(MOTAS * 3), mota = new Float32Array(MOTAS * 4), gp = new BufferGeometry(); gp.setAttribute('position', new BufferAttribute(pos, 3)); gp.setAttribute('mota', new BufferAttribute(mota, 4));
+  const polvo = new Points(gp, new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'attribute vec4 mota; uniform float px; varying vec4 m; void main(){ m = mota; vec4 p = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = max(1.5, mota.w / (px * -p.z)); }', fragmentShader: `varying vec4 m; ${TONO} void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = fract(m.z) * smoothstep(1., .1, r); if (a < .01) discard; gl_FragColor = vec4(tono(vec3(m.x, m.y, m.y * .95)), a); }` })); polvo.frustumCulled = false; polvo.renderOrder = 3; todo.add(polvo);
+  return { todo, eco, manchas, datos, polvo, MOTAS };
 }
 
 /* ---------- lo que hacen ---------- */
@@ -82,8 +91,13 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
     const R = [P[0]]; for (let i = 0; i < P.length - 1;) { let j = P.length - 1; while (j > i + 1 && !recto(P[i], P[j])) j--; R.push(P[j]); i = j; } return R;
   }
 
-  const grupo = Array.from({ length: n }, (_, i) => ({ i, R: mezcla(.046, .066, (i * .618) % 1), p: V(0, 0, 0), v: 0, rumbo: 0, omega: 0, fase: i * .37, corre: 0, vuela: 0, alza: 0, va: 0, chata: 0, vchata: 0, susto: 0, sienta: 0, lado: 0, plan: null, pausa: entre(.2, 2.5), mira: null, mx: 0, my: 0, parp: 0, parpadeo: entre(1, 5), pest: 0, manos: 0, viento: V(0, 0, 0), antes: V(0, 0, 0), c: V(0, 0, 0), m: [0, 1].map(() => V(0, 0, 0)), vm: [0, 1].map(() => V(0, 0, 0)), pies: [0, 1].map(() => V(0, 0, 0)), nuevo: true, q: new Quaternion(), saluda: 0 }));
+  const grupo = Array.from({ length: n }, (_, i) => ({ i, R: mezcla(.046, .066, (i * .618) % 1), p: V(0, 0, 0), v: 0, rumbo: 0, omega: 0, fase: i * .37, corre: 0, vuela: 0, alza: 0, va: 0, chata: 0, vchata: 0, susto: 0, sienta: 0, lado: 0, plan: null, pausa: entre(.2, 2.5), mira: null, mx: 0, my: 0, parp: 0, parpadeo: entre(1, 5), pest: 0, manos: 0, viento: V(0, 0, 0), antes: V(0, 0, 0), c: V(0, 0, 0), m: [0, 1].map(() => V(0, 0, 0)), nuevo: true, q: new Quaternion(), patas: 0, sigue: 0, mece: 0, topa: 0, tierra: 0 }));
   const lejos = (o, x, z, y = 0) => Math.hypot(o.p.x - x, o.p.z - z, o.p.y - y), solo = (d, x, z, y) => grupo.every(o => o === d || lejos(o, x, z, y) > (o.R + d.R) * 1.3) && dar.every(o => Math.abs(o.y - y) > .3 || Math.hypot(o.x - x, o.z - z) > o.h * .43 + d.R * 1.35);
+
+  /* El polvo que van soltando. */
+  const motas = Array.from({ length: arte.MOTAS ?? 0 }, () => ({ v: V(0, 0, 0), vida: 0, dura: 1, r: 0, luz: 0 })); let turno = 0;
+  function soltar(d, k, f) { for (; k > 0; k--) { const j = turno++ % motas.length, m = motas[j], a = azar() * TAU, z = datos.r4.value[d.i], c = arte.polvo.geometry.attributes.position; c.setXYZ(j, d.c.x + Math.sin(a) * d.R * .8, d.c.y + entre(-.8, .3) * d.R * (d.vuela ? 1 : 1.2), d.c.z + Math.cos(a) * d.R * .8); m.v.set(Math.sin(a) * f * entre(.3, 1), f * entre(.1, .7), Math.cos(a) * f * entre(.3, 1)); m.vida = m.dura = entre(.7, 1.7); m.r = entre(.004, .011); m.luz = .010 + Math.max(0, z.x) * .03; } }
+  function volarPolvo(dt) { const c = arte.polvo.geometry.attributes.position, g = arte.polvo.geometry.attributes.mota; motas.forEach((m, j) => { if (m.vida <= 0) { g.setXYZW(j, 0, 0, 0, 0); return; } m.vida -= dt; m.v.multiplyScalar(Math.exp(-dt * 3.2)); c.setXYZ(j, c.getX(j) + (m.v.x + Math.sin(t * 2 + j) * .02) * dt, c.getY(j) + (m.v.y + .012) * dt, c.getZ(j) + m.v.z * dt); const u = Math.max(0, m.vida / m.dura); g.setXYZW(j, m.luz * 1.05, m.luz, Math.min(.98, Math.sin(Math.PI * u ** .7) * .42 || 0), m.r * (1.7 - u * .7)); }); c.needsUpdate = g.needsUpdate = true; }
 
   /* Cada acción avanza con dt y dice si ya terminó. */
   const espera = s => { let k = 0; return (d, dt) => (k += dt) >= s; }, mirar = m => d => { d.mira = m; return true; };
@@ -102,15 +116,18 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
       if (!ok) return 'no'; C = ok; l = C.getLength(); d.vchata += 4;
     }
     d.vuela = Math.min(1, d.vuela + dt * 3); const ve = mezcla(.16, .40, suave(acotar(Math.sin(Math.PI * u) * 1.7, 0, 1))) * acotar(u * 14 + .25, 0, 1); u = Math.min(1, u + ve * dt / l); const e = Math.sin(Math.PI * u), q = C.getPointAt(u); f += dt;
-    q.x += Math.sin(f * 1.7) * .035 * e; q.y += Math.sin(f * 2.3 + 1) * .030 * e; q.z += Math.sin(f * 1.3 + 2) * .035 * e; d.p.copy(q); const r = C.getTangentAt(Math.min(.98, u)); d.rumbo += gira(d.rumbo, Math.atan2(r.x, r.z) + Math.sin(f * .9) * .7) * (1 - Math.exp(-dt * 1.8)); if (u < 1) return false; d.p.y = y; d.vchata -= 5; return true; }; };
+    q.x += Math.sin(f * 1.7) * .035 * e; q.y += Math.sin(f * 2.3 + 1) * .030 * e; q.z += Math.sin(f * 1.3 + 2) * .035 * e; d.p.copy(q); const r = C.getTangentAt(Math.min(.98, u)); const yo = Math.atan2(sala.camara.position.x - q.x, sala.camara.position.z - q.z); d.rumbo += gira(d.rumbo, yo + acotar(gira(yo, Math.atan2(r.x, r.z)), -.8, .8) + Math.sin(f * .9) * .5) * (1 - Math.exp(-dt * 2.2)); if (azar() < dt * 1.5) soltar(d, 1, .05); if (u < 1) return false; d.p.y = y; d.vchata -= 5; soltar(d, 4, .2); return true; }; };
   const posarse = () => (d, dt) => { d.vuela = Math.max(0, d.vuela - dt * 6); return d.vuela === 0; };
-  const manosAl = (s, k = 1) => { let j = 0; return (d, dt) => { j += dt; d.saluda = k * suave(Math.min(1, j / .15)) * suave(acotar((s - j) / .2, 0, 1)); return j >= s; }; };
+  /** Se mece de lado a lado, como saludando. */
+  const mecerse = q => { let j = 0; return (d, dt) => { j += dt; d.mece = suave(Math.min(1, j / .2)) * suave(acotar((q - j) / .25, 0, 1)); return j >= q; }; };
+  /** Un empujoncito con todo el cuerpo. */
+  const topar = o => { let j = 0, ya = false; return (d, dt) => { j += dt; d.topa = Math.sin(Math.PI * Math.min(1, j / .34)); if (!ya && j > .15) { ya = true; toca(o)(d); } if (j < .34) return false; d.topa = 0; return true; }; };
   const toca = o => d => { const dx = o.x - d.p.x, dz = o.z - d.p.z, l = Math.hypot(dx, dz) || 1; if (l < o.h * .43 + d.R * 3) sala.toque(o.d, dx / l, dz / l); return true; };
 
   /* Los planes: qué se le ocurre a cada uno. */
   const punto = d => { const l = estorbos(); for (let i = 0; i < 40; i++) { const x = entre(-1.9, 1.7), z = entre(-.75, 1.75); if (libre(x, z, l, .09) && Math.hypot(x - d.p.x, z - d.p.z) > .5 && solo(d, x, z, 0)) return [x, z]; } return null; };
   /** Voltea casi hacia quien mira y curiosea alrededor. */
-  const husmear = () => { const r = entre(-1.6, 1.6), h = entre(-1.1, 1.1); return [...(azar() < .45 ? [voltear(d => { const c = sala.camara.position, a = Math.atan2(c.x - d.p.x, c.z - d.p.z) + h; return { x: d.p.x + Math.sin(a), z: d.p.z + Math.cos(a) }; })] : []), mirar(d => V(d.p.x + Math.sin(d.rumbo + r), d.p.y + entre(-.1, .5), d.p.z + Math.cos(d.rumbo + r))), espera(entre(.25, .8))]; };
+  const husmear = () => { const r = entre(-1.6, 1.6), h = entre(-1.1, 1.1); return [...(azar() < .7 ? [voltear(d => { const c = sala.camara.position, a = Math.atan2(c.x - d.p.x, c.z - d.p.z) + h; return { x: d.p.x + Math.sin(a), z: d.p.z + Math.cos(a) }; })] : []), mirar(d => V(d.p.x + Math.sin(d.rumbo + r), d.p.y + entre(-.1, .5), d.p.z + Math.cos(d.rumbo + r))), espera(entre(.25, .8))]; };
   const enPiso = d => d.p.y < .05;
   const planes = {
     explora(d) {
@@ -120,8 +137,8 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
       const m = c.length > 2 ? c[Math.floor(c.length / 2)] : [mezcla(d.p.x, q[0], .5), mezcla(d.p.z, q[1], .5)], v = entre(.45, .8); return [mirar(null), correr(...m, v), ...husmear(), ...(azar() < .5 ? husmear() : []), mirar(null), correr(...q, v), ...husmear(), ...(azar() < .3 ? [brinco(1, 2)] : [])];
     },
     daruma(d) {
-      if (!enPiso(d)) return null; const l = estorbos(), op = []; for (const o of dar) if (o.y < .2 && o.h < .45 && !o.d.preso) for (let i = 0; i < 8; i++) { const a = i * TAU / 8, r = o.h * .43 + d.R * 1.9, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; if (libre(x, z, l.filter(k => Math.hypot(k[0] - o.x, k[1] - o.z) > .01), .07) && solo(d, x, z, 0)) op.push([o, x, z, Math.hypot(x - d.p.x, z - d.p.z) * .4 + azar() + (Math.cos(a) < -.3 ? .6 : 0)]); }
-      if (!op.length) return null; const [o, x, z] = op.sort((a, b) => a[3] - b[3])[0], b = o.d.b.position, chico = o.h < .2; return [mirar(null), correr(x, z, entre(.5, .8)), voltear(() => b), mirar(() => b), espera(entre(.5, 1)), ...(chico ? [manosAl(.35), toca(o), brinco(.8), espera(.8), manosAl(.35), toca(o), espera(.9)] : [brinco(1, 3), espera(.8)]), mirar(null)];
+      if (!enPiso(d)) return null; const l = estorbos(), op = []; for (const o of dar) if (o.y < .2 && o.h < .45 && !o.d.preso) for (let i = 0; i < 8; i++) { const a = i * TAU / 8, r = o.h * .43 + d.R * 1.35, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; if (libre(x, z, l.filter(k => Math.hypot(k[0] - o.x, k[1] - o.z) > .01), .07) && solo(d, x, z, 0)) op.push([o, x, z, Math.hypot(x - d.p.x, z - d.p.z) * .4 + azar() + (Math.cos(a) < -.3 ? .6 : 0)]); }
+      if (!op.length) return null; const [o, x, z] = op.sort((a, b) => a[3] - b[3])[0], b = o.d.b.position, chico = o.h < .2; return [mirar(null), correr(x, z, entre(.5, .8)), voltear(() => b), mirar(() => b), espera(entre(.5, 1)), ...(chico ? [topar(o), espera(.9), topar(o), brinco(.8), espera(.9)] : [brinco(1, 3), espera(.8)]), mirar(null)];
     },
     flota(d) {
       const op = sala.perchas.filter(([x, z, y]) => solo(d, x, z, y) && Math.hypot(x - d.p.x, z - d.p.z, y - d.p.y) > .6).sort(() => azar() - .5).slice(0, 3); const q = azar() < (enPiso(d) ? .4 : .75) ? punto(d) : null; if (q) op.unshift([q[0], q[1], 0]); if (!op.length) return null;
@@ -129,15 +146,15 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
     },
     amigo(d) {
       if (!enPiso(d)) return null; const o = uno(grupo.filter(o => o !== d && !o.plan && enPiso(o) && lejos(o, d.p.x, d.p.z) < 2)); if (!o) return null; const a = Math.atan2(d.p.x - o.p.x, d.p.z - o.p.z), r = (d.R + o.R) * 1.9, x = o.p.x + Math.sin(a) * r, z = o.p.z + Math.cos(a) * r; if (!libre(x, z, estorbos(), .07)) return null;
-      o.plan = [mirar(() => d.p), espera(.5), voltear(() => d.p), espera(1.1), brinco(1, 3), espera(.4), mirar(null)]; return [mirar(() => o.p), correr(x, z, .7), voltear(() => o.p), brinco(1, 3), manosAl(.7), espera(.3), mirar(null)];
+      o.plan = [mirar(() => d.p), espera(.5), voltear(() => d.p), espera(1.1), brinco(1, 3), espera(.4), mirar(null)]; return [mirar(() => o.p), correr(x, z, .7), voltear(() => o.p), brinco(1, 3), mecerse(.9), espera(.3), mirar(null)];
     },
     fila(d) { if (!enPiso(d)) return null; const o = uno(grupo.filter(o => o !== d && enPiso(o) && o.corre > .4 && lejos(o, d.p.x, d.p.z) < 1.4)); if (!o) return null; let k = 0; const dura = entre(3, 6); return [mirar(null), (d, dt) => { k += dt; const x = o.p.x - Math.sin(o.rumbo) * (o.R + d.R) * 1.8, z = o.p.z - Math.cos(o.rumbo) * (o.R + d.R) * 1.8, l = Math.hypot(x - d.p.x, z - d.p.z); if (l > .05) { girar(Math.atan2(x - d.p.x, z - d.p.z), d, dt); d.meta = acotar(l * 3, 0, .85); } return k > dura || !enPiso(o); }, ...husmear()]; },
-    saluda: d => [mirar('yo'), voltear(() => sala.camara.position), espera(.4), manosAl(1.2), ...(azar() < .5 ? [brinco(1, 2)] : []), espera(.4), mirar(null)],
+    saluda: d => [mirar('yo'), voltear(() => sala.camara.position), espera(.4), mecerse(1.5), ...(azar() < .5 ? [brinco(1, 2)] : []), espera(.4), mirar(null)],
   };
   function elegir(d) { const o = (enPiso(d) ? ['explora', 'explora', 'explora', 'daruma', 'daruma', 'flota', 'flota', 'amigo', 'fila', 'saluda'] : ['explora', 'flota', 'flota', 'saluda']).sort(() => azar() - .5); for (const k of o) { if (k === 'saluda' && azar() < .5) continue; const p = planes[k](d); if (p) { d.plan = p; return; } } d.pausa = 1; }
   /** Se eriza, brinca y sale volando o corriendo. */
   function asustar(d, x, z, fuerte = true) {
-    d.susto = 1; d.sienta = 0; d.vchata += 7; d.saluda = 0; d.mira = fuerte ? 'yo' : null; if (d.vuela) return; const l = estorbos(), a0 = Math.atan2(d.p.x - x, d.p.z - z); let q = null, mejor = -1;
+    d.susto = 1; d.sienta = 0; d.vchata += 7; d.mece = d.topa = 0; soltar(d, 9, .5); d.mira = fuerte ? 'yo' : null; if (d.vuela) return; const l = estorbos(), a0 = Math.atan2(d.p.x - x, d.p.z - z); let q = null, mejor = -1;
     if (enPiso(d)) for (let i = 0; i < 24; i++) { const a = a0 + entre(-1.3, 1.3), r = entre(.5, 1.2), px = d.p.x + Math.sin(a) * r, pz = d.p.z + Math.cos(a) * r, s = Math.hypot(px - x, pz - z); if (s > mejor && pz < 1.8 && libre(px, pz, l, .08) && solo(d, px, pz, 0)) { mejor = s; q = [px, pz]; } }
     const vuelo = fuerte ? planes.flota(d) : null; d.plan = [...(fuerte ? [brinco(2.1), espera(.12)] : [brinco(1.1)]), ...(fuerte && vuelo ? [mirar(null), ...vuelo.slice(4)] : q ? [mirar(null), correr(...q, 1.15), voltear(() => ({ x, z })), mirar(() => V(x, .1, z)), espera(1.2), mirar(null)] : [espera(.6)])];
   }
@@ -156,39 +173,40 @@ export function vida(arte, sala, luzEn, { n, quieto = false, azar = Math.random 
       if (enPiso(d)) for (const o of dar) if (o.y < .25) { const x = d.p.x - o.x, z = d.p.z - o.z, l = Math.hypot(x, z) || 1, f = o.h * .43 + d.R * 1.05 - l; if (f > 0) { d.p.x += x / l * f; d.p.z += z / l * f; } }
     }
     const paso = d.R * 4.4; d.fase += d.v * dt / paso; d.corre = mezcla(d.corre, d.v > .03 ? 1 : 0, 1 - Math.exp(-dt * 14));
-    if (d.va || d.alza) { d.va -= 9 * dt; d.alza += d.va * dt; if (d.alza <= 0) { if (d.va < -.4) d.vchata -= 4.5; d.alza = 0; d.va = 0; } }
+    // Brazos y piernas salen al echarse a andar y se guardan al parar.
+    d.sigue = d.v > .05 && !d.vuela ? .16 : Math.max(0, d.sigue - dt); d.patas = mezcla(d.patas, d.sigue && !d.vuela && d.alza < .03 ? 1 : 0, 1 - Math.exp(-dt * (d.vuela || d.alza ? 26 : 15))); if (d.patas < .01) d.patas = 0; if (d.corre > .5 && (d.tierra -= dt * d.v) < 0) { d.tierra = entre(.05, .16); soltar(d, 1, .12); }
+    if (d.va || d.alza) { d.va -= 9 * dt; d.alza += d.va * dt; if (d.alza <= 0) { if (d.va < -.4) { d.vchata -= 4.5; soltar(d, 3, .25); } d.alza = 0; d.va = 0; } }
     for (let k = 0; k < 2; k++) { const h = dt / 2; d.vchata = (d.vchata - d.chata * 420 * h) * Math.exp(-13 * h); d.chata = acotar(d.chata + d.vchata * h, -.3, .3); }
     d.susto = Math.max(0, d.susto - dt * .9); d.sienta = mezcla(d.sienta, duerme ? 1 : 0, 1 - Math.exp(-dt * 4)); d.parpadeo -= dt; if (d.parpadeo < 0) { d.pest = .16; d.parpadeo = entre(1.2, 5); } d.pest = Math.max(0, d.pest - dt);
   }
-  const e1 = new Euler(), q1 = new Quaternion(), M1 = new Matrix4(), cero = V(0, 0, 0), aux = V(0, 0, 0);
+  const e1 = new Euler(), q1 = new Quaternion(), M1 = new Matrix4(), aux = V(0, 0, 0);
   function posar(d, dt) {
-    const { R, i } = d, f = d.fase * TAU, co = d.corre * (1 - d.vuela), vu = d.vuela, resp = Math.sin(t * 3 + i) * .018, sen = d.sienta;
-    // El cuerpo rebota con cada paso y se inclina hacia donde corre.
-    const bote = Math.abs(Math.sin(f)) * .22 * co, c = V(d.p.x, d.p.y + d.alza + R * (mezcla(1.72, 1.02, sen) + bote + resp + d.chata * .8 + vu * .2), d.p.z); q1.setFromEuler(e1.set(Math.min(.32, d.v * .42) * co + sen * .06, d.rumbo, Math.sin(f) * .13 * co - d.omega * .02 + Math.sin(t * 1.6 + i * 2) * .16 * vu, 'YXZ'));
+    const { R, i } = d, f = d.fase * TAU, pa = d.patas, co = d.corre * pa, vu = d.vuela, resp = Math.sin(t * 3 + i) * .018, sen = d.sienta;
+    // Quieto se apoya en el piso como una pelusa; al correr se levanta sobre las piernas y rebota con cada paso.
+    const bote = Math.abs(Math.sin(f)) * .16 * co, c = V(d.p.x, d.p.y + d.alza + R * (mezcla(mezcla(.92, .82, sen), 1.72, pa) + bote + resp + d.chata * .8 + vu * .25 + d.topa * .1), d.p.z).addScaledVector(V(Math.sin(d.rumbo), 0, Math.cos(d.rumbo)), d.topa * R * .7); q1.setFromEuler(e1.set(Math.min(.24, d.v * .34) * co + sen * .06 + d.topa * .35, d.rumbo + d.corre * (1 - pa) * Math.sin(f) * .06, Math.sin(f) * .11 * co - d.omega * .02 + Math.sin(t * 1.6 + i * 2) * .20 * vu + Math.sin(t * 13) * .30 * d.mece, 'YXZ'));
     if (d.nuevo) { d.antes.copy(c); d.q.copy(q1); } d.q.slerp(q1, d.nuevo ? 1 : 1 - Math.exp(-dt * 22)); const s = 1 + d.chata + resp; M1.compose(c, d.q, aux.set(R / Math.sqrt(s), R * s, R / Math.sqrt(s))); datos.M.value[i].copy(M1);
     // El pelo se peina al revés de como se mueve.
     if (dt > 0) { const ve = c.clone().sub(d.antes).divideScalar(dt).multiplyScalar(-.62).clampLength(0, .62).applyQuaternion(d.q.clone().invert()); d.viento.lerp(ve, 1 - Math.exp(-dt * 9)); } d.antes.copy(c); d.c.copy(c); datos.aire.value[i].set(d.viento.x, d.viento.y - .05, d.viento.z, 1 + d.susto * .55 + vu * .16 - sen * .1);
     // Los ojos.
-    const m = d.mira === 'yo' ? sala.camara.position : d.mira?.(d); let mx = Math.sin(t * .7 + i * 3) * .06, my = 0; if (m) { const o = aux.copy(m).sub(c).applyQuaternion(d.q.clone().invert()).normalize(); mx = acotar(o.x * 1.1, -.5, .5); my = acotar(o.y * .9, -.42, .45); if (o.z < 0) mx = Math.sign(o.x || 1) * .5; } if (d.mira === null || !m) my += d.corre * -.05;
+    const m = d.mira === 'yo' ? sala.camara.position : d.mira?.(d); let mx = Math.sin(t * .7 + i * 3) * .06, my = 0; if (m) { const o = aux.copy(m).sub(c).applyQuaternion(d.q.clone().invert()).normalize(); mx = acotar(o.x * .9, -.36, .36); my = acotar(o.y * .75, -.32, .34); if (o.z < 0) mx = Math.sign(o.x || 1) * .36; } if (d.mira === null || !m) my += d.corre * -.05;
     const k = 1 - Math.exp(-dt * 20); d.mx = mezcla(d.mx, mx, k); d.my = mezcla(d.my, my, k); d.parp = Math.max(d.pest ? Math.sin(Math.PI * d.pest / .16) : 0, suave(acotar(sen * 1.15 - .1, 0, 1))); datos.ojo.value[i].set(d.mx, d.my, d.parp, mezcla(1, .62, d.susto));
-    // Piernas y brazos.
-    const la = V(Math.cos(d.rumbo), 0, -Math.sin(d.rumbo)), fr = V(Math.sin(d.rumbo), 0, Math.cos(d.rumbo)), P = datos.pt.value, pone = (j, A, F, largo, codo) => { const l = A.distanceTo(F), h = Math.sqrt(Math.max(0, (largo * .5) ** 2 - l * l * .25)); P[i * 12 + j * 3].copy(A); P[i * 12 + j * 3 + 2].copy(F); P[i * 12 + j * 3 + 1].copy(A).lerp(F, .5).addScaledVector(codo, h); };
-    for (let j = 0; j < 2; j++) {
-      const sg = j ? -1 : 1, A = V(sg * .34, -.60, .05).applyMatrix4(M1), u = ((d.fase + j * .5) % 1 + 1) % 1, en = u < .5, v = en ? u * 2 : u * 2 - 1, ade = en ? .5 - v : v - .5, lift = en ? 0 : Math.sin(Math.PI * v);
-      const pi = V(d.p.x, d.p.y + d.alza * .92 + .006, d.p.z).addScaledVector(la, sg * R * mezcla(.62, .30, co)).addScaledVector(fr, ade * R * 2.2 * co + R * (.12 + sen * .85)); pi.y += lift * R * .75 * co;
-      if (vu) { const cu = c.clone().addScaledVector(la, sg * R * (.42 + .1 * Math.sin(t * 2.1 + j))).addScaledVector(fr, R * (Math.sin(t * 2.6 + j * 2.4 + i) * .32 - .15)); cu.y -= R * (1.62 + .12 * Math.sin(t * 3 + j * 2)); pi.lerp(cu, vu); }
-      pone(j, A, pi, R * mezcla(1.62, 1.75, vu), la.clone().multiplyScalar(sg).addScaledVector(fr, .35 + sen).normalize());
-      // Las manos cuelgan de un resorte: se quedan atrás y se mecen.
-      const B_ = V(sg * .68, -.02, .10).applyMatrix4(M1), alto = Math.max(d.saluda, d.susto * .9), x = sg * mezcla(mezcla(1.18, 1.30, co), 1.05, alto), y = mezcla(mezcla(-.62, -.30 + Math.sin(f * 2 + j * 3) * .30, co), 1.25 + Math.sin(t * 17 + j * 3) * .20, alto), z = mezcla(.22, .25 + Math.sin(f + j * Math.PI) * .75, co), me = c.clone().addScaledVector(la, x * R).addScaledVector(fr, z * R * (1 - alto * .6)); me.y += y * R;
-      if (vu && alto < .5) { me.copy(c).addScaledVector(la, sg * R * 1.45).addScaledVector(fr, Math.sin(t * 2.2 + j * 2) * R * .3); me.y += R * (.35 + .35 * Math.sin(t * 2.9 + j * 1.3 + i)); } if (sen) me.lerp(c.clone().addScaledVector(la, sg * R * .8).addScaledVector(fr, R * .75).setY(c.y - R * .62), sen);
-      const H = d.m[j], Ve = d.vm[j]; if (d.nuevo) H.copy(me); for (let k = 0, q = Math.max(1, Math.ceil(dt / .012)), h = dt / q; k < q; k++) { Ve.addScaledVector(me, 900 * h).addScaledVector(H, -900 * h).multiplyScalar(Math.exp(-26 * h)); H.addScaledVector(Ve, h); } const lj = H.clone().sub(B_); if (lj.length() > R * 1.5) H.copy(B_).addScaledVector(lj.normalize(), R * 1.5); if (!vu) H.y = Math.max(H.y, d.p.y + .008);
-      pone(j + 2, B_, H, R * 1.42, la.clone().multiplyScalar(sg).addScaledVector(ARRIBA, alto > .5 ? -.4 : .45).normalize());
+    // Piernas y brazos: rectos, como palitos. La rodilla solo se dobla un poco cuando el pie va en el aire.
+    datos.pata.value[i] = pa;
+    if (pa) {
+      const la = V(Math.cos(d.rumbo), 0, -Math.sin(d.rumbo)), fr = V(Math.sin(d.rumbo), 0, Math.cos(d.rumbo)), P = datos.pt.value, pone = (j, A, F, dobla) => { F.lerpVectors(A, F, pa); P[i * 12 + j * 3].copy(A); P[i * 12 + j * 3 + 2].copy(F); P[i * 12 + j * 3 + 1].copy(A).lerp(F, .5).addScaledVector(fr, dobla * R * pa); };
+      for (let j = 0; j < 2; j++) {
+        const sg = j ? -1 : 1, u = ((d.fase + j * .5) % 1 + 1) % 1, en = u < .5, v = en ? u * 2 : u * 2 - 1, ade = en ? .5 - v : v - .5, lift = en ? 0 : Math.sin(Math.PI * v), A = V(sg * .27, -.52, .02).applyMatrix4(M1);
+        const pi = V(d.p.x, d.p.y + d.alza + .006, d.p.z).addScaledVector(la, sg * R * .34).addScaledVector(fr, ade * R * 2.2 * co + R * .05); pi.y += lift * R * .42 * co; pone(j, A, pi, lift * .16 * co);
+        // Los brazos se balancean al revés de las piernas, con un poco de retraso.
+        const B_ = V(sg * .56, -.12, .06).applyMatrix4(M1), ba = Math.cos(f + j * Math.PI) * -.75 * co, me = la.clone().multiplyScalar(sg * .80).addScaledVector(ARRIBA, -.52).addScaledVector(fr, ba).normalize(), H = d.m[j]; if (d.nuevo || pa < .1) H.copy(me); else H.lerp(me, 1 - Math.exp(-dt * 24)).normalize();
+        pone(j + 2, B_, B_.clone().addScaledVector(H, R * 1.12), 0);
+      }
     }
     // Su sombra sobre lo que tenga debajo.
-    if (vu || d.nuevo || cuadro % 6 === i % 6) d.suelo = d.vuela ? sala.alto(d.p.x, d.p.y + .05, d.p.z) : d.p.y; const al = c.y - R - (d.suelo ?? 0), es = R * 3.5 * acotar(1.15 - al * 1.7, .001, 1); arte.manchas.setMatrixAt(i, M1.makeScale(es, 1, es).setPosition(d.p.x, (d.suelo ?? 0) + .0035, d.p.z)); arte.eco.setMatrixAt(i, datos.M.value[i]);
+    if (vu || d.nuevo || cuadro % 6 === i % 6) d.suelo = d.vuela ? sala.alto(d.p.x, d.p.y + .05, d.p.z) : d.p.y; const al = c.y - R - (d.suelo ?? 0), es = R * mezcla(2.9, 3.3, pa) * acotar(1.15 - al * 1.7, .001, 1); arte.manchas.setMatrixAt(i, M1.makeScale(es, 1, es).setPosition(d.p.x, (d.suelo ?? 0) + .0035, d.p.z)); arte.eco.setMatrixAt(i, datos.M.value[i]);
     if (d.nuevo || (cuadro + i) % 5 === 0) { const z = luzEn(c); datos.r4.value[i].set(z[0], z[1], z[2], z[3]); datos.g4.value[i].set(z[4], z[5], z[6], z[7]); datos.b4.value[i].set(z[8], z[9], z[10], z[11]); } d.nuevo = false;
   }
-  function pintarTodos(dt) { cuadro++; datos.reloj.value = t; for (const d of grupo) posar(d, dt); arte.manchas.instanceMatrix.needsUpdate = arte.eco.instanceMatrix.needsUpdate = true; }
+  function pintarTodos(dt) { cuadro++; volarPolvo(dt); datos.reloj.value = t; for (const d of grupo) posar(d, dt); arte.manchas.instanceMatrix.needsUpdate = arte.eco.instanceMatrix.needsUpdate = true; }
   /** Avanza el tiempo. Devuelve si hay algo que dibujar: si nadie toca en un buen rato se duermen y ya no gastan. */
   function paso(dt) {
     if (quieto) return false; const duermen = sala.solo(); if (duermen && sueno && grupo.every(d => !d.plan && d.sienta > .995)) return false; sueno = duermen ? 1 : 0;
