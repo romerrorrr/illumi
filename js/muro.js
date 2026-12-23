@@ -6,10 +6,10 @@ import { panel } from './panel.js';
 import { achicar } from './hoja.js';
 import { piezas } from './archivo.js';
 
-/** Número de sitio a { src } o { vacio }. */
+/** Número de sitio a { src, cuando } o { vacio }. */
 export async function misAfiches() {
   const m = new Map();
-  for (const a of (await todos('muro')).filter(x => !x.borrada)) { const src = !a.vacio && await urlDe(a.ruta); if (a.vacio) m.set(+a.id, { vacio: true }); else if (src) m.set(+a.id, { src }); }
+  for (const a of (await todos('muro')).filter(x => !x.borrada)) { const src = !a.vacio && await urlDe(a.ruta); if (a.vacio) m.set(+a.id, { vacio: true }); else if (src) m.set(+a.id, { src, cuando: a.cuando }); }
   return m;
 }
 async function colgar(n, ruta, propio) {

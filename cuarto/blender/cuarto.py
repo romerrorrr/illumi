@@ -278,9 +278,13 @@ def venus(x,y,z,e=1):
                     so=o.modifiers.new('s','SOLIDIFY');so.thickness=.0016*s;so.offset=-1;so.material_offset=1
                     for u in range(1,n): 
                         p=Vector(V[k*(n+1)+u]);t=-1+2*u/n;tubo([p,p+Vector((s*.003,t*.002,.006)),p+Vector((-s*.0005,t*.004,.0125))],.0005,cil_,2,.3)
+def alto(f,*a):
+    # Lo alto va en su propia capa: si no, queda impreso en lo que tapa visto desde la entrada.
+    global CAPA
+    c=CAPA;CAPA=2;f(*a);CAPA=c
 def rev():
-    z=HM;hojas(6,-.08,-.35,z,.14,[impreso(f'pag{i}.jpg') for i in range(5)]+[BLA]);lamina(.45,.3,(.12,-.02,z+.001),(0,0,.12),mat('tapete','#2f5d4a',.75,bump=.3),.0005,0,4);hojas(3,.12,-.02,z+.003,.05,[impreso('pag2.jpg'),BLA]);pila(-.3,.12,z,6);pila(-.31,-.72,z,3);lapices(.27,.33,z,CERN);lapices(-.12,.38,z,mat('lata','#b9b6ae',.3,.9),6)
-    te(.24,-.42,z,.4);camara(-.22,-.42,z+.012,.55);taza(.31,.12,z,CER,1.2);flexo(-.34,.62,z,-.55)
+    z=HM;hojas(6,-.08,-.35,z,.14,[impreso(f'pag{i}.jpg') for i in range(5)]+[BLA]);lamina(.45,.3,(.12,-.02,z+.001),(0,0,.12),mat('tapete','#2f5d4a',.75,bump=.3),.0005,0,4);hojas(3,.12,-.02,z+.003,.05,[impreso('pag2.jpg'),BLA]);pila(-.3,.12,z,6);pila(-.31,-.72,z,3);alto(lapices,.27,.33,z,CERN);alto(lapices,-.12,.38,z,mat('lata','#b9b6ae',.3,.9),6)
+    alto(te,.24,-.42,z,.4);alto(camara,-.22,-.42,z+.012,.55);alto(taza,.31,.12,z,CER,1.2);alto(flexo,-.34,.62,z,-.55)
     caja(.3,.028,.0012,(.2,-.2,z+.012),PLA,(0,0,.5),b=0)
     # tijeras
     with en((.02,-.68,z+.004),.7):
@@ -293,10 +297,11 @@ def exp_():
         caja(.5,.36,.008,(0,0,.004),W,b=.0005);caja(.5,.006,.15,(0,.177,.083),W,b=.0005);caja(.006,.36,.15,(.247,0,.083),W,b=.0005);caja(.006,.2,.15,(-.05,.08,.083),W,b=.0005);caja(.18,.006,.15,(-.16,-.09,.083),W,b=.0005)
         for f,x,w in(('p_redon.jpg',.02,.045),('p_jackson.jpg',.1,.05),('q_senal.jpg',.18,.05),('q_bosque.jpg',-.14,.06)): lamina(w,w*1.35,(x,.1735,.09),(math.pi/2,0,0),impreso(f),0,0,2)
         caja(.045,.045,.05,(.1,.02,.033),mat('cubo','#1d1d1f',.5));caja(.08,.03,.018,(-.15,.05,.017),PINO);caja(.006,.004,.035,(.05,-.06,.026),BLA);esfera(.004,(.05,-.06,.048),BLA,n=8);caja(.006,.004,.035,(-.12,-.13,.026),NP);esfera(.004,(-.12,-.13,.048),NP,n=8)
-    venus(-.29,-.5,z,1.25);hojas(5,.12,-.45,z,.13);pila(.29,.42,z,7);lapices(-.33,.36,z,CER,8);taza(.27,-.72,z,CERN,2.4);caja(.24,.17,.012,(-.0,-.72,z+.006),NP,(0,0,.3),b=.003);lamina(.21,.14,(0,-.72,z+.0125),(0,0,.3),mat('tableta','#24262a',.08),0,0,2)
-    for i in range(3): torno([(0,0),(.022,0),(.022,.05),(.014,.058),(.014,.07),(0,.07)],(.33,-.1+i*.065,z),mat(f'tinta{i}',['#1d3f73','#b01e22','#e0dcd0'][i],.3,coat=.4))
+    alto(venus,-.29,-.5,z,1.25);hojas(5,.12,-.45,z,.13);pila(.29,.42,z,7);alto(lapices,-.33,.36,z,CER,8);alto(taza,.27,-.72,z,CERN,2.4);caja(.24,.17,.012,(-.0,-.72,z+.006),NP,(0,0,.3),b=.003);lamina(.21,.14,(0,-.72,z+.0125),(0,0,.3),mat('tableta','#24262a',.08),0,0,2)
+    for i in range(3): alto(torno,[(0,0),(.022,0),(.022,.05),(.014,.058),(.014,.07),(0,.07)],(.33,-.1+i*.065,z),mat(f'tinta{i}',['#1d3f73','#b01e22','#e0dcd0'][i],.3,coat=.4))
     daruma('azul',1,.47,(.02,.80,z),-.3);daruma('verde',2,.13,(-.27,.56,z),-.2);daruma('rojo',2,.125,(.2,.2,z),-.5);daruma('morado',2,.13,(.16,-.26,z+.004),.3)
-CAPA=2
+# Capas: 0 el cuarto, 1 lo de atrás, 2 lo alto, 3 el Daruma viejo, 4 lo bajo, 5 las tablas y lo que está acostado en ellas.
+CAPA=4
 mesa(-1.13,-.28,.03,rev);mesa(1.16,-.34,-.045,exp_)
 CAPA=1
 # ---------- el Daruma de siempre, sobre su tarima ----------
@@ -386,9 +391,11 @@ def tarro(x,y,c,r=.085,h=.17):
     torno([(0,0),(r,0),(r,h),(r*1.03,h),(r*1.03,h+.008),(r*.9,h+.008),(r*.88,h-.02),(0,h-.02)],(x,y,0),mat('hojalata','#c9c8c4',.28,.9,bump=.1),48);cil(r*.87,.004,(x,y,h-.018),mat('pint'+c,c,.15,coat=.5));
     for i in range(4): a=R.uniform(3.6,5.8);tubo([(x+math.cos(a)*r*1.02,y+math.sin(a)*r*1.02,h+.004),(x+math.cos(a)*r*1.025,y+math.sin(a)*r*1.025,h-R.uniform(.03,.11))],.004,mat('pint'+c,c,.15,coat=.5),2)
 tarro(-.55,.62,'#e4e0d6');tarro(-.36,.55,'#a81c20',.07,.13)
+CAPA=4
 hojas(4,.3,-1.2,0,.35);hojas(3,-.55,-.55,0,.25,[impreso('pag0.jpg'),impreso('pag4.jpg'),BLA]);lamina(.4,.56,(-.28,-1.05,.002),(0,0,.4),impreso('q_circulo.jpg'),.012,.06);pila(-.22,-.75,0,2)
 tubo([(-1.2,1.5,.01),(-.9,.9,.006),(-.5,.95,.006),(-.62,.3,.006),(-.85,-.4,.006),(-.8,-1.2,.006)],.0035,mat('cable','#e4e2dc',.5),12)
 # banco de madera con cojín
+CAPA=2
 with en((.62,-1.05,0),.5):
     torno([(0,.43),(.165,.43),(.17,.44),(.17,.462),(.16,.468),(0,.468)],(0,0,0),ROBLE,48)
     for i in range(4): a=i*math.pi/2+.78;tubo([(math.cos(a)*.11,math.sin(a)*.11,.435),(math.cos(a)*.17,math.sin(a)*.17,0)],.012,ROBLE,1)
@@ -408,6 +415,12 @@ for z,y0,y1 in((.293,1.45,1.95),(.893,-.92,-.62),(1.193,1.5,1.98),(1.793,1.38,1.
         w=R.uniform(.012,.04);h=R.uniform(.17,.245);caja(R.uniform(.15,.21),w*.96,h,(XR-.14+R.uniform(-.02,.02),y+w/2,z+h/2),R.choice(LIB),(R.uniform(-.02,.02) if R.random()<.85 else .13,0,0),b=.002);y+=w+(.003 if R.random()<.85 else .03)
 potos(XR-.16,-.72,2.095,9,.9)
 caja(.24,.3,.19,(XR-.15,1.72,.69),CAR,b=.003);caja(.22,.27,.12,(XR-.15,1.75,1.553),mat('caja negra','#1c1c1e',.6),b=.004)
+# Lo que está acostado en las mesas se hornea desde arriba.
+bpy.context.view_layer.update();_d=bpy.context.evaluated_depsgraph_get()
+for o in S.objects:
+    if o.get('capa')!=4: continue
+    z=[(o.matrix_world@Vector(c)).z for c in o.evaluated_get(_d).bound_box]
+    if min(z)>HM-.05 and max(z)<HM+.022: o['capa']=5
 # ---------- luz ----------
 def area(loc,rot,sx,sy,e,c):
     l=bpy.data.lights.new('a','AREA');l.shape='RECTANGLE';l.size=sx;l.size_y=sy;l.energy=e;l.color=c;o=bpy.data.objects.new('a',l);col.objects.link(o);o.location=loc;o.rotation_euler=rot;return o

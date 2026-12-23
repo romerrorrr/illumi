@@ -35,5 +35,13 @@ if 'pano' in que:
     json.dump(SO,open(SAL+'sondas.json','w'))
     for i,p in enumerate(SO): pano(f'sonda{i}',p,64,192)
     S.render.film_transparent=True
+def borde(x0,x1,y0,y1): S.render.use_border=True;S.render.use_crop_to_border=False;S.render.border_min_x=x0;S.render.border_max_x=x1;S.render.border_min_y=y0;S.render.border_max_y=y1
+if '4' in que: ver(lambda o:o.get('capa') in(4,5));borde(.2,.8,.1,.53);tira('capa4',E_,52);S.render.use_border=False
+if 'mesas' in que:
+    # Las tablas, de cerca y desde arriba. 'mesasE' es lo mismo desde la entrada: de ahí sale el brillo.
+    ver(lambda o:o.get('capa')==5)
+    for i,(x,y,rz) in enumerate(((-1.13,-.28,.03),(1.16,-.34,-.045))):
+        c=bpy.data.cameras.new(f'mesa{i}');c.type='ORTHO';c.ortho_scale=2.1;c.sensor_fit='VERTICAL';o=bpy.data.objects.new(f'mesa{i}',c);col.objects.link(o);o.location=(x,y,HM+.6);o.rotation_euler=(0,0,rz);tira(f'mesa{i}',(o,1000,2100),64)
+    borde(.2,.8,.1,.53);tira('mesasE',E_,52);S.render.use_border=False
 for k,sp in((3,0),(1,44),(2,44),(0,52)):
     if str(k) in que: ver(lambda o:o.get('capa')==k);tira(f'capa{k}',E_,sp)
