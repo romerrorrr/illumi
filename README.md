@@ -13,3 +13,5 @@ El cuarto en 3D está en `cuarto/`. `fuente.js` se empaca con esbuild en `cuarto
 Necesita `three` y `cannon-es`. Las luces y las formas de `cuarto/modelo/` salen de Blender, con los programas de `cuarto/blender/`. Si cambian, sube también `ESTUDIO` en `sw.js`.
 
 Cada capa se ve desde la entrada, así que lo que un objeto tapa toma su color. Por eso lo alto (capa 2) va aparte de lo bajo (capa 4), y lo que está acostado en las mesas (capa 5) se hornea desde arriba: `hornear.py mesas,4` y luego `empacar.py capa4 mesas`.
+
+Lo que se ve por la ventana es un barrio aparte (`barrio.py`), visto desde la entrada en tres distancias y con tres luces: `barrio.py 75 48 salida cielo0 cielo1 … luces2` y luego `empacar_barrio.py salida cuarto/modelo`. Los números que imprime van en `ESC_BARRIO`. La forma y los huesos del gato salen de `gato.py cuarto/modelo/gato.bin`; cómo se mueve está en `cuarto/gato.js`.

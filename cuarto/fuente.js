@@ -3,6 +3,7 @@
 import { WebGLRenderer, Scene, Group, PerspectiveCamera, OrthographicCamera, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Raycaster, Mesh, InstancedMesh,
   InstancedBufferAttribute, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, BoxGeometry, ShaderMaterial, MeshBasicMaterial, TextureLoader, CanvasTexture, DataTexture,
   DepthTexture, WebGLRenderTarget, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, DoubleSide, DynamicDrawUsage, UnsignedIntType } from 'three';
+import { criar, vida } from './gato.js';
 import { World, Body, Vec3, Sphere, Box, SAPBroadphase, Quaternion as Giro } from 'cannon-es';
 
 const MODELOS = new URL('modelo/', import.meta.url).href;
@@ -387,8 +388,9 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (d.ojos) ponerOjos(d.ojos, d.b.position, d.b.quaternion, e);
     });
     if (manchas) manchas.instanceMatrix.needsUpdate = true;
-    if (comun.conSol.value) { pintor.setRenderTarget(viva); pintor.clear(); pintor.render(vivos, camSol); pintor.setRenderTarget(null); }
+    if (comun.conSol.value) sombrear();
   }
+  function sombrear() { pintor.setRenderTarget(viva); pintor.clear(); pintor.render(vivos, camSol); pintor.setRenderTarget(null); }
 
   /* ---------- los ojos ---------- */
   // Cada disco se apoya en la cara: se toca en tres puntos y toma su inclinación.
@@ -473,19 +475,91 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     c.q = new Quaternion().setFromEuler(new Euler(0, a.muro ? -Math.PI / 2 : 0, -(a.r || 0), 'YXZ')); c.grupo.position.copy(c.p); c.grupo.quaternion.copy(c.q);
   }
 
+  // Lo que se ve por el ventanal: un barrio en tres distancias (poste y cables, techos de enfrente, ciudad). Cada una se corre distinto al mover la vista.
+  const ESC_BARRIO = { cielo: [0.4089, 0.5839, 0.4384], sol: [0.6534, 0.7216, 0.5954], luces: [0.1817, 3.146, 1.1823] }, ESC_FUERA = 2.4;
+  const fueraDe = [null, null, null], recorteFuera = await tex.loadAsync(MODELOS + 'afuera-m.webp'); recorteFuera.anisotropy = 4;
+  const deNoche = () => acotar((.62 - luz.cielo[0]) / .5, 0, 1);
+  async function iluminarBarrio() {
+    const n = deNoche();
+    await Promise.all(fueraDe.map(async (viejo, k) => {
+      const [c, s, l] = await Promise.all([tex.loadAsync(`${MODELOS}afuera-cielo${k}.webp`), haySol() ? tex.loadAsync(`${MODELOS}afuera-sol${k}.webp`) : null, n > 0 ? tex.loadAsync(`${MODELOS}afuera-luces${k}.webp`) : null]);
+      const t = hoja(c.image.width, c.image.height, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: 4 }), x = (a, q) => a.map(v => v * ESC_BARRIO[q][k]);
+      sumar(t, [[c, x(luz.cielo.map(v => v * .58), 'cielo')], s && [s, x(luz.sol, 'sol').map(v => v * 2.1)], l && [l, x([.85 * n, .85 * n, .85 * n], 'luces')]].map(p => p || undefined), ESC_FUERA);
+      for (const y of [c, s, l]) y?.dispose(); viejo?.dispose(); fueraDe[k] = t; afuera.material.uniforms['f' + k].value = t.texture;
+    }));
+  }
+  const RUMBO_F = [33.5, 5].map(g => g * Math.PI / 180), adelante = new Vector3(-Math.sin(RUMBO_F[0]) * Math.cos(RUMBO_F[1]), Math.sin(RUMBO_F[1]), -Math.cos(RUMBO_F[0]) * Math.cos(RUMBO_F[1]));
+  const derecha = new Vector3().crossVectors(adelante, new Vector3(0, 1, 0)).normalize(), haciaArriba = new Vector3().crossVectors(derecha, adelante);
+  const afuera = new Mesh(new PlaneGeometry(14, 9), new ShaderMaterial({
+    uniforms: { color: comun.color, f0: { value: negro }, f1: { value: negro }, f2: { value: negro }, m: { value: recorteFuera }, ojo: { value: ENTRADA }, fr: { value: adelante }, de: { value: derecha }, ar: { value: haciaArriba }, alto: { value: new Vector3() }, bajo: { value: new Vector3() }, n: { value: 0 }, lam: { value: new Vector3() } },
+    vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `varying vec3 w; uniform sampler2D f0, f1, f2, m; uniform vec3 ojo, fr, de, ar, alto, bajo, lam; uniform float n; ${TONO}
+      float az(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      float ru(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(az(i), az(i + vec2(1, 0)), f.x), mix(az(i + vec2(0, 1)), az(i + vec2(1, 1)), f.x), f.y); }
+      float nube(vec2 p){ return ru(p) * .5 + ru(p * 2.1 + 3.) * .27 + ru(p * 4.3 + 7.) * .15 + ru(p * 9. + 1.) * .08; }
+      vec2 en(vec3 d, float D){ vec3 q = cameraPosition - ojo, p = q + d * ((D - dot(q, fr)) / dot(d, fr)); return .5 + .5 * vec2(dot(p, de), dot(p, ar)) / (D * vec2(.36397, .42463)); }
+      vec3 l(sampler2D t, vec2 u){ return pow(texture2D(t, u).rgb, vec3(2.2)) * ${ESC_FUERA.toFixed(1)}; }
+      void main(){
+        vec3 d = normalize(w - cameraPosition); float e = clamp(d.y / .42, 0., 1.);
+        vec2 c = vec2(atan(-d.x, -d.z) * 3.2, 0.) + vec2(d.y * 1.5, d.y * 11.); float nu = smoothstep(.48, .78, nube(c)) * smoothstep(.02, .2, d.y);
+        vec3 x = mix(bajo, alto, pow(e, .62)); x = mix(x, bajo * mix(1.12, .8, n), nu * .55);
+        vec2 u2 = en(d, 400.), u1 = en(d, 18.), u0 = en(d, 13.);
+        x = x * (1. - texture2D(m, u2).b) + l(f2, u2); x = x * (1. - texture2D(m, u1).g) + l(f1, u1); x = x * (1. - texture2D(m, u0).r) + l(f0, u0);
+        x = max(mix(vec3(dot(x, vec3(.3, .6, .1))), x, 1.28), 0.);
+        // El vidrio devuelve un poco del cuarto.
+        x = x * .93 + lam * vec3(.011, .008, .0055) * (.5 + .5 * smoothstep(.6, 2.9, w.y));
+        gl_FragColor = vec4(tono(x), 1.);
+      }` }));
+  afuera.position.copy(B(-3.1, .5, 2.4)); afuera.rotation.y = Math.PI / 2; escena.add(afuera);
+  // Los perfiles de la ventana, con el borde limpio: en lo horneado se mezclaban con el cielo claro.
+  const perfiles = new Group(), mPerfil = new ShaderMaterial({ uniforms: { color: comun.color, cie: { value: new Vector3() }, lam: { value: new Vector3() } },
+    vertexShader: 'varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 n; uniform vec3 cie, lam; ${TONO} void main(){ gl_FragColor = vec4(tono(.0015 + cie * (abs(n.z) > .5 ? .014 : .003) + lam * vec3(.0025, .0017, .001)), 1.); }` });
+  const perfil = (y, z, l, a) => { const m = new Mesh(new BoxGeometry(.058, a, l), mPerfil); m.position.copy(B(-2.78, y, z)); perfiles.add(m); };
+  for (let i = 0; i < 6; i++) perfil(-2.6 + 4.15 * i / 5, 1.825, .04, 2.55);
+  for (const z of [.565, 1.75, 3.085]) perfil(-.525, z, 4.15, .04);
+  escena.add(perfiles);
   /** Si pasó un rato, la luz se pone al día. */
-  function luces() { uDaruma.kSol.value.set(...COLOR_SOL.map((x, i) => x * luz.sol[i])); uDaruma.kLam.value.set(...luz.lampara); afuera.material.uniforms.c.value.set(luz.cielo[0] * .34, luz.cielo[1] * .42, luz.cielo[2] * .54); afuera.material.uniforms.n.value = luz.cielo[0] < .25 ? 1 : 0; }
-  // Lo que se ve por el ventanal: cielo, y de noche un resplandor de ciudad abajo.
-  const afuera = new Mesh(new PlaneGeometry(14, 9), new ShaderMaterial({ uniforms: { color: comun.color, c: { value: new Vector3() }, n: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 v; uniform vec3 c; uniform float n; ${TONO} void main(){ float a = smoothstep(.15, .8, v.y); gl_FragColor = vec4(tono(c * mix(1.25, .8, a) + n * vec3(.05, .022, .009) * pow(1. - v.y, 3.)), 1.); }` }));
-  afuera.position.copy(B(-4.6, .5, 2.4)); afuera.rotation.y = Math.PI / 2; escena.add(afuera);
-  luces();
+  function luces() {
+    uDaruma.kSol.value.set(...COLOR_SOL.map((x, i) => x * luz.sol[i])); uDaruma.kLam.value.set(...luz.lampara);
+    const u = afuera.material.uniforms, n = deNoche(), s = luz.sol[0], tibio = acotar(1.15 - Math.abs(luz.cielo[0] - .8) * 1.9, 0, 1) * (s > .02 ? 1 : .3), [r, g, b] = luz.cielo;
+    const k = 1 - .55 * n; u.alto.value.set(k * r * (.13 + .12 * tibio), k * g * (.31 + .02 * tibio), k * b * .74); u.bajo.value.set(r * (.6 + .7 * tibio) + n * .05, g * (.86 - .02 * tibio) + n * .034, b * (1.08 - .62 * tibio) + n * .032);
+    u.n.value = n; u.lam.value.set(...luz.lampara); mPerfil.uniforms.cie.value.set(...luz.cielo); mPerfil.uniforms.lam.value.set(...luz.lampara);
+  }
+  luces(); await iluminarBarrio();
+  const gato = await criar({ url: MODELOS + 'gato.bin', TONO, SOMBRA, uniformes: uDaruma, luzEn, mancha });
+  escena.add(gato.todo, gato.manchas); vivos.add(gato.eco);
+  // Por dónde no puede pasar, visto desde arriba (x, z): lo que hay en el piso, las patas de las mesas, la tarima y los muebles.
+  const NO_PASA = [...OCUPA.piso.filter(o => o[2] !== .3 || o[0] < 0).map(([x, y, r]) => [x, -y, r]), ...[MESA_A, MESA_B].flatMap(([x, y, rz]) => [-1, 1].map(s => [x - Math.sin(rz) * s * .82, -(y + s * .82), .37, .04])), [.08, -1.632, .81, .57], [1.47, -2.25, .55, .2], [DERECHA - .2, -.535, .2, 1.5]];
+  const VENTANA = { x: -2.645, z: .62, y: .55 };
+  const cuerpoGato = new Body({ mass: 0, type: Body.KINEMATIC }); cuerpoGato.addShape(new Sphere(.075), new Vec3(0, .13, .05)); cuerpoGato.addShape(new Sphere(.07), new Vec3(0, .12, -.06)); mundo.addBody(cuerpoGato);
+  // Un toquecito del gato mece al daruma, pero no lo cambia de sitio: al rato queda donde estaba.
+  const mecidos = new Map();
+  function toque_(d, x, z) {
+    if (!todos.has(d.id) || preso === d) return; const b = d.b; if (!mecidos.has(d)) mecidos.set(d, { p: b.position.clone(), q: b.quaternion.clone(), t: 0 }); mecidos.get(d).t = 0;
+    b.wakeUp(); b.angularVelocity.x += z * 6; b.angularVelocity.z -= x * 6; b.velocity.x += x * .1; b.velocity.z += z * .1;
+  }
+  function volver(dt) {
+    for (const [d, m] of mecidos) {
+      if (!todos.has(d.id) || preso === d || d.b.position.distanceTo(m.p) > .3) { mecidos.delete(d); continue; }
+      m.t += dt; if (m.t < 1.5) continue;
+      const k = Math.min(1, (m.t - 1.5) / .8), p = d.b.position; p.x += (m.p.x - p.x) * k * .2; p.z += (m.p.z - p.z) * k * .2; d.b.quaternion.slerp(m.q, k * .2, d.b.quaternion);
+      if (k === 1) { p.copy(m.p); d.b.quaternion.copy(m.q); d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.sleep(); d.puesto = false; mecidos.delete(d); acomodarTodos(false); }
+    }
+  }
+  gato.S.p.set(-.42, 0, .32); gato.S.rumbo = .25; gato.S.sienta = 1;
+  const suVida = vida(gato, { ocupado: NO_PASA, camara, toque: toque_, darumas: () => lista.map(d => ({ d, x: d.b.position.x, y: d.b.position.y - CM * d.h, z: d.b.position.z, h: d.h })),
+    ventana: { ...VENTANA, libre: () => !lista.some(d => Math.hypot(d.b.position.x - VENTANA.x, d.b.position.y - VENTANA.y, d.b.position.z - VENTANA.z) < d.h * .45 + .2) } }, { quieto });
+  function moverGato() {
+    gato.posar(); const S = gato.S; cuerpoGato.position.set(S.p.x, S.p.y, S.p.z); cuerpoGato.quaternion.setFromEuler(0, S.rumbo, 0); cuerpoGato.aabbNeedsUpdate = true;
+  }
+  moverGato(); let gatoAntes = 0, siesta = 0;
   async function ponerHora() {
     if (Date.now() - cuando < 15 * 60e3) return;
     cuando = Date.now(); luz = luzDe(new Date()); comun.conSol.value = haySol() ? 1 : 0; luces();
     for (const n of Object.keys(capas)) await iluminar(n).catch(() => {});
     for (const c of cuelga.values()) for (const m of c.grupo.children) if (m.material.uniforms?.base) { m.material.uniforms.base = capas.papel.mat.uniforms.base; m.material.uniforms.sol = capas.papel.mat.uniforms.sol; }
-    await reflejos().catch(() => {}); acomodarTodos(true); despertar();
+    await iluminarBarrio().catch(() => {}); await reflejos().catch(() => {}); acomodarTodos(true); despertar();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) ponerHora(); });
   caja.append(lienzo, letreros);
@@ -529,11 +603,15 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (!recien) return; const { d, b } = recien; v.copy(d.b.position); v.y += (1.05 - CM) * d.h; v.project(camara);
     const an = b.offsetWidth / 2, x = acotar((v.x + 1) / 2 * W, an + 10, W - an - 10); b.style.transform = `translate(${x - an}px,${(1 - v.y) / 2 * H - b.offsetHeight - 6}px)`;
   }
-  const PASO = 1 / 120; let desorden = false;
+  const PASO = 1 / 120; let desorden = false, soloGato = false;
+  /** Mientras el gato descansa no se dibuja nada; un reloj lo despierta para parpadear o salir a caminar. */
+  function dormitar() { if (quieto) return; clearTimeout(siesta); const s = suVida.despiertaEn(); siesta = setTimeout(() => { if (!visible || document.hidden || raf) return; suVida.paso(s); gatoAntes = performance.now(); despertar(); }, s * 1000); }
   function cuadro(ahora) {
     raf = 0; if (!visible) return;
+    // Si solo se mueve el gato, bastan 30 cuadros por segundo.
+    if (soloGato && !toque && !viaje && ahora - antes < 30) return despertar();
     const dt = Math.min(.05, (ahora - (antes || ahora - 16)) / 1000);
-    contar(ahora); antes = ahora;
+    if (!soloGato) contar(ahora); antes = ahora;
     const k = 1 - Math.exp(-dt * 9);
     giro.x += (giro.tx - giro.x) * k; giro.y += (giro.ty - giro.y) * k;
     let sigue = Math.abs(giro.tx - giro.x) + Math.abs(giro.ty - giro.y) > .0008 || !!toque;
@@ -549,9 +627,13 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (suelto && (suelto.b.sleepState === Body.SLEEPING || !todos.has(suelto.id) || ahora - suelto.cuando > 5000)) aflojar();
       acomodarTodos(false); sigue = true; porGuardar = true;
     } else if (porGuardar) { guardarSitios(); revuelto(); }
+    const paseando = suVida.paso(gatoAntes ? Math.min(.05, (ahora - gatoAntes) / 1000) : .016); gatoAntes = ahora;
+    if (paseando) { moverGato(); if (comun.conSol.value && !activos) sombrear(); }
+    if (mecidos.size) { volver(dt); sigue = true; }
+    soloGato = paseando && !sigue; sigue ||= paseando;
     acomodar(); rotular(); rotularNuevo(); pintor.render(escena, camara);
     if (f && f.t === 1) f.fin?.();
-    if (sigue) despertar(); else antes = 0;
+    if (sigue) despertar(); else { antes = 0; dormitar(); }
   }
   // Solo se dibuja cuando algo se mueve: así no gasta batería.
   function despertar() { raf ||= requestAnimationFrame(cuadro); }
@@ -591,6 +673,8 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     }
     return mejor;
   }
+  /** ¿El dedo cayó sobre el gato, y nada lo tapa? */
+  function alGato() { const p = gato.S.p, c = v.set(p.x, p.y + .19, p.z), l = c.distanceTo(R.origin); if (R.distanceToPoint(c) > .15 + l * .01 || l > (lejosFijo()?.d ?? 99) + .25) return false; const d = daruma(false); return !d || d.b.position.distanceTo(R.origin) > l; }
   function afiche() {
     let r = null, cerca_ = Infinity;
     for (const [n, c] of cuelga) {
@@ -629,7 +713,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     lienzo.setPointerCapture(e.pointerId);
     if (cerca) { const o = cerca.terminado ? null : ojoEn(e, cerca); if (o) { toque = { ojo: true }; trazo = { d: cerca, ojo: o.i, puntos: [o.p] }; } return; }
     if (viaje) return;
-    apuntar(e); toque = { x: e.clientX, y: e.clientY, gx: giro.tx, gy: giro.ty, d: daruma(), movido: false }; despertar();
+    apuntar(e); const miau = alGato(); toque = { x: e.clientX, y: e.clientY, gx: giro.tx, gy: giro.ty, d: miau ? null : daruma(), miau, movido: false }; despertar();
   };
   lienzo.onpointermove = e => {
     if (!toque) return;
@@ -650,6 +734,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (trazo) { const x = trazo; trazo = null; if (x.puntos.length === 1) { if (e.type !== 'pointerup') return; x.d.ojos.trazos.push({ ojo: x.ojo, puntos: x.puntos }); gota(x.d.ojos, x.ojo); } alPintar(x.d.id, structuredClone(x.d.ojos.trazos)); return; }
     if (preso) { const b = preso.b; if (Math.hypot(b.velocity.x, b.velocity.z) > 1.3) aflojar(); else { suelto = preso; suelto.cuando = performance.now(); } preso = null; setTimeout(revuelto, 60); setTimeout(() => { revuelto(); guardarSitios(); }, 2500); return despertar(); }
     if (t.movido || e.type !== 'pointerup') return;
+    if (t.miau) { suVida.atender(); return despertar(); }
     if (t.d) { if (t.d.tam === 'g') return acercar(t.d); if (firmes.length) aflojar(); const b = t.d.b; b.wakeUp(); b.angularVelocity.x += R.direction.z * 6; b.angularVelocity.z -= R.direction.x * 6 + Math.random() * 2 - 1; despertar(); return alTocar({ id: t.d.id }); }
     apuntar(e); const a = afiche(); alTocar(a && { afiche: a });
   };
@@ -669,6 +754,6 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     brincar(id) { const d = todos.get(id); if (!d || quieto) return; d.b.wakeUp(); d.b.velocity.y = 1.6; d.b.angularVelocity.set(0, 0, 1.5); despertar(); },
     /** Al volver de un proyecto la cámara sube; al salir del Taller deja de dibujar. */
     mostrar(si) { if (!si && porGuardar) guardarSitios(); visible = si; antes = 0; if (si) { medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
-    pruebas: { rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
+    pruebas: { gato, suVida, cuadro, escena, rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
   };
 }
