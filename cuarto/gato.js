@@ -87,14 +87,14 @@ export async function criar({ url, TONO, SOMBRA, uniformes, luzEn, mancha, hondo
       const F = pata(pre, delante ? 'pecho' : 'cadera', c, delante ? V(0, .1, -1) : V(Math.sign(c.x) * .05, mezcla(.25, 1, s), mezcla(1, -.35, s)), pisa), m = mancha5[i]; m.position.set(F.x, .0032, F.z + .01); m.scale.setScalar(.075 * acotar(1.15 - (F.y - .018) * 14, .01, 1.2));
     });
     // La cola: en alto y con una curva que viaja; en el piso rodea las patas; en la ventana cuelga.
-    let p = hijo('cadera', 'c1'); const cu_ = suave(S.cuelga) * s;
+    let p = hijo('cadera', 'c1'); const cu_ = suave(S.cuelga) * s; let giroCola = new Quaternion(); // cada tramo gira a partir del anterior, para que la piel no se tuerza
     for (let i = 0; i < 9; i++) {
       const u = i / 8, o = Math.sin(t * 1.7 - u * 3) * (.08 + u * .3) * (.55 + S.cola);
       const e = .3 + 1.45 * u - an * .1 + ag * .25 - vu * 1.1 * u, alza = V(o, Math.sin(e), -Math.cos(e)).normalize();
       const g = .15 + 2.75 * suave(u * .85 + .08) + (u > .5 ? o * .5 : 0), roza = V(Math.sin(g), i < 2 ? -.75 : u > .85 ? .25 + Math.max(0, o) * 1.6 : 0, -Math.cos(g)).normalize();
       const c = -1.5 * suave(Math.min(1, u / .3)) + 1.05 * suave(acotar((u - .62) / .38, 0, 1)), cae = V(o * .8 + .75 * suave(acotar((u - .45) / .55, 0, 1)), Math.sin(c), -Math.cos(c) * (u > .4 ? .25 : 1)).normalize();
       const dir = alza.lerp(roza.lerp(cae, cu_).normalize(), s).normalize(), er = .3 + 1.45 * u;
-      pon('c' + (i + 1), p, new Quaternion().setFromUnitVectors(V(0, Math.sin(er), -Math.cos(er)), dir)); p = p.clone().addScaledVector(dir, .034); if (s > 0 && cu_ < .02) p.y = Math.max(p.y, .0185 * s);
+      pon('c' + (i + 1), p, giroCola = new Quaternion().setFromUnitVectors(V(0, Math.sin(er), -Math.cos(er)).applyQuaternion(giroCola), dir).multiply(giroCola)); p = p.clone().addScaledVector(dir, .034); if (s > 0 && cu_ < .02) p.y = Math.max(p.y, .0185 * s);
     }
     const M = mancha5[4]; M.position.set(0, .003, mezcla(0, -.02, s)); M.scale.set(mezcla(.2, .27, s), 1, mezcla(.38, .3, s)); 
     todo.position.copy(S.p); todo.rotation.y = S.rumbo; eco.position.copy(S.p); eco.rotation.y = S.rumbo; eco.updateMatrixWorld(); manchas.position.set(S.p.x, S.piso, S.p.z); manchas.rotation.y = S.rumbo; const aire = acotar(1 - (S.p.y - S.piso) * 3, 0, 1); mM.opacity = .85 * aire;
