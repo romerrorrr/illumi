@@ -14,6 +14,7 @@ import { verMesa, soltarMesa } from './mesa.js';
 import { medidas } from './quieta.js';
 import { verAyuda } from './ayuda.js';
 import './hoja.js';
+import { pagina } from './fantasma.js';
 
 const $ = s => document.querySelector(s);
 const vista = $('#vista');
@@ -96,6 +97,7 @@ async function pintar() {
   if (cambio || viejos.length !== nuevos.length) vista.replaceChildren(...nuevos);
   else nuevos.forEach((n, i) => { if (n !== viejos[i] && !iguales(n, viejos[i])) viejos[i].replaceWith(n); });
   document.body.dataset.vista = seccion;
+  pagina(seccion);
   for (const a of document.querySelectorAll('[data-seccion]')) {
     const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', ruta: 'feed', indice: 'taller', cuaderno: 'taller', mesa: 'taller', hacer: 'taller' }[seccion] || seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
