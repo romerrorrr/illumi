@@ -3,7 +3,7 @@
 import { WebGLRenderer, Scene, Group, PerspectiveCamera, OrthographicCamera, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Raycaster, Mesh, InstancedMesh,
   InstancedBufferAttribute, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, BoxGeometry, ShaderMaterial, MeshBasicMaterial, TextureLoader, CanvasTexture, DataTexture,
   DepthTexture, WebGLRenderTarget, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, DoubleSide, DynamicDrawUsage, UnsignedIntType } from 'three';
-import { criar, vida } from './gato.js';
+import { pintar, vida } from './duendes.js';
 import { World, Body, Vec3, Sphere, Box, SAPBroadphase, Quaternion as Giro } from 'cannon-es';
 
 const MODELOS = new URL('modelo/', import.meta.url).href;
@@ -349,7 +349,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     lista = [...todos.values()];
     for (const [id, b] of nombres) if (!todos.has(id) || todos.get(id).terminado) { b.remove(); nombres.delete(id); }
     for (const d of lista) if (d.tam === 'g' && !d.terminado) { let b = nombres.get(d.id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span')); b.onclick = () => acercar(todos.get(d.id)); letreros.append(b); nombres.set(d.id, b); } b.firstChild.textContent = d.nombre; }
-    repartir(); acomodarTodos(true); revuelto(); if (nuevos.length) porGuardar = true; despertar();
+    repartir(); acomodarTodos(true); if (!llegaron) { llegaron = true; duendes.empezar(); } revuelto(); if (nuevos.length) porGuardar = true; despertar();
     if (todos.has(nuevo) && !viaje) presentar(todos.get(nuevo));
   }
   /** Al nacer uno, la vista se gira hacia él y por un momento dice qué es. */
@@ -527,13 +527,15 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     u.n.value = n; u.lam.value.set(...luz.lampara); mPerfil.uniforms.cie.value.set(...luz.cielo); mPerfil.uniforms.lam.value.set(...luz.lampara);
   }
   luces(); await iluminarBarrio();
-  const gato = await criar({ url: MODELOS + 'gato.bin', TONO, SOMBRA, uniformes: uDaruma, luzEn, mancha });
-  escena.add(gato.todo, gato.manchas); vivos.add(gato.eco);
-  // Por dónde no puede pasar, visto desde arriba (x, z): lo que hay en el piso, las patas de las mesas, la tarima y los muebles.
+  // Los duendes de hollín.
+  const CUANTOS = 9, arte = pintar({ n: CUANTOS, TONO, SOMBRA, uniformes: uDaruma, mancha });
+  escena.add(arte.todo); vivos.add(arte.eco);
+  // Por dónde no pueden pasar, visto desde arriba (x, z): lo que hay en el piso, las patas de las mesas, la tarima y los muebles.
   const NO_PASA = [...OCUPA.piso.filter(o => o[2] !== .3 || o[0] < 0).map(([x, y, r]) => [x, -y, r]), ...[MESA_A, MESA_B].flatMap(([x, y, rz]) => [-1, 1].map(s => [x - Math.sin(rz) * s * .82, -(y + s * .82), .37, .04])), [.08, -1.632, .81, .57], [1.47, -2.25, .55, .2], [DERECHA - .2, -.535, .2, 1.5]];
-  const VENTANA = { x: -2.615, z: .62, y: .55 };
-  const cuerpoGato = new Body({ mass: 0, type: Body.KINEMATIC }); cuerpoGato.addShape(new Sphere(.075), new Vec3(0, .13, .05)); cuerpoGato.addShape(new Sphere(.07), new Vec3(0, .12, -.06)); mundo.addBody(cuerpoGato);
-  // Un toquecito del gato mece al daruma, pero no lo cambia de sitio: al rato queda donde estaba.
+  // A dónde les gusta subirse (x, z, altura): la ventana, las mesas, la tarima, el banco, la repisa y la cabeza del daruma grande.
+  const PERCHAS = [...[-.85, -.3, .2, .75, 1.3].map(z => [-2.64, z, .55]), ...[[MESA_A, .38, -.55], [MESA_A, .36, .55], [MESA_A, .1, -.2], [MESA_B, -.36, .1], [MESA_B, -.1, .42], [MESA_B, -.36, -.72]].map(([m, x, y]) => { const [a, b] = enMesa(m, x, y); return [a, -b, .745]; }), [-.62, -1.2, .182], [.66, -1.2, .182], [.62, 1.05, .491], [1.3, -2.17, 1.815], [0, VIEJO.p.z, VIEJO.p.y + VIEJO.h]];
+  const rayo2 = (a, b) => { let k = null; mundo.raycastAll(desde.copy(a), hasta.copy(b), {}, x => { if (x.body === suelo && (!k || x.distance < k.distance)) k = { distance: x.distance, y: x.hitPointWorld.y }; }); return k; };
+  // Un toquecito de los duendes mece al daruma, pero no lo cambia de sitio: al rato queda donde estaba.
   const mecidos = new Map();
   function toque_(d, x, z) {
     if (!todos.has(d.id) || preso === d) return; const b = d.b; if (!mecidos.has(d)) mecidos.set(d, { p: b.position.clone(), q: b.quaternion.clone(), t: 0 }); mecidos.get(d).t = 0;
@@ -547,19 +549,16 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (k === 1) { p.copy(m.p); d.b.quaternion.copy(m.q); d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.sleep(); d.puesto = false; mecidos.delete(d); acomodarTodos(false); }
     }
   }
-  gato.S.p.set(-.42, 0, .32); gato.S.rumbo = .25; gato.S.sienta = 1;
-  const suVida = vida(gato, { ocupado: NO_PASA, camara, toque: toque_, darumas: () => lista.map(d => ({ d, x: d.b.position.x, y: d.b.position.y - CM * d.h, z: d.b.position.z, h: d.h })),
-    ventana: { ...VENTANA, libre: () => !lista.some(d => Math.hypot(d.b.position.x - VENTANA.x, d.b.position.y - VENTANA.y, d.b.position.z - VENTANA.z) < d.h * .45 + .2) }, solo: () => sinTocar > 150 }, { quieto });
-  function moverGato() {
-    gato.posar(); const S = gato.S; cuerpoGato.position.set(S.p.x, S.p.y, S.p.z); cuerpoGato.quaternion.setFromEuler(0, S.rumbo, 0); cuerpoGato.aabbNeedsUpdate = true;
-  }
-  moverGato(); let gatoAntes = 0;
+  const pA = new Vector3(), pB = new Vector3(), duendes = vida(arte, { ocupado: NO_PASA, perchas: PERCHAS, camara, toque: toque_, solo: () => sinTocar > 150,
+    darumas: () => lista.map(d => ({ d, x: d.b.position.x, y: d.b.position.y - CM * d.h, z: d.b.position.z, h: d.h, v: d.b.sleepState === Body.SLEEPING || mecidos.has(d) ? 0 : d.b.velocity.length() })),
+    alto: (x, y, z) => rayo2(pA.set(x, y, z), pB.set(x, -.2, z))?.y ?? 0, pasa: (a, b) => !rayo2(a, b) }, luzEn, { n: CUANTOS, quieto });
+  let duendesAntes = 0, llegaron = false;
   async function ponerHora() {
     if (Date.now() - cuando < 15 * 60e3) return;
     cuando = Date.now(); luz = luzDe(new Date()); comun.conSol.value = haySol() ? 1 : 0; luces();
     for (const n of Object.keys(capas)) await iluminar(n).catch(() => {});
     for (const c of cuelga.values()) for (const m of c.grupo.children) if (m.material.uniforms?.base) { m.material.uniforms.base = capas.papel.mat.uniforms.base; m.material.uniforms.sol = capas.papel.mat.uniforms.sol; }
-    await iluminarBarrio().catch(() => {}); await reflejos().catch(() => {}); acomodarTodos(true); despertar();
+    await iluminarBarrio().catch(() => {}); await reflejos().catch(() => {}); acomodarTodos(true); if (llegaron) duendes.volverALuz(); despertar();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) ponerHora(); });
   caja.append(lienzo, letreros);
@@ -603,14 +602,14 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (!recien) return; const { d, b } = recien; v.copy(d.b.position); v.y += (1.05 - CM) * d.h; v.project(camara);
     const an = b.offsetWidth / 2, x = acotar((v.x + 1) / 2 * W, an + 10, W - an - 10); b.style.transform = `translate(${x - an}px,${(1 - v.y) / 2 * H - b.offsetHeight - 6}px)`;
   }
-  const PASO = 1 / 120; let desorden = false, soloGato = false, sinTocar = 0, lento = 16, turno = 0;
+  const PASO = 1 / 120; let desorden = false, soloDuendes = false, sinTocar = 0, lento = 16;
   function cuadro(ahora) {
     raf = 0; if (!visible) return;
-    // Si solo se mueve el gato: caminando va a toda velocidad, o a la mitad si el celular no alcanza; descansando bastan 20 cuadros por segundo.
-    const calma = soloGato && !toque && !viaje && suVida.calma(); if (soloGato && !toque && !viaje && antes && ahora - antes < (calma ? 46 : lento > 21 ? 30 : 12)) return despertar();
-    if (soloGato && !calma && antes && ahora - antes < 200) lento += (ahora - antes - lento) * .03; if (toque || viaje) sinTocar = 0;
+    // Si solo se mueven los duendes van a toda velocidad, o a la mitad si el celular no alcanza o si nadie toca hace un minuto.
+    if (soloDuendes && !toque && !viaje && antes && ahora - antes < (lento > 21 || sinTocar > 60 ? 30 : 12)) return despertar();
+    if (soloDuendes && sinTocar < 60 && antes && ahora - antes < 200) lento += (ahora - antes - lento) * .03; if (toque || viaje) sinTocar = 0;
     const dt = Math.min(.05, (ahora - (antes || ahora - 16)) / 1000);
-    if (!soloGato) contar(ahora); antes = ahora;
+    if (!soloDuendes) contar(ahora); antes = ahora;
     const k = 1 - Math.exp(-dt * 9);
     giro.x += (giro.tx - giro.x) * k; giro.y += (giro.ty - giro.y) * k;
     let sigue = Math.abs(giro.tx - giro.x) + Math.abs(giro.ty - giro.y) > .0008 || !!toque;
@@ -626,10 +625,10 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (suelto && (suelto.b.sleepState === Body.SLEEPING || !todos.has(suelto.id) || ahora - suelto.cuando > 5000)) aflojar();
       acomodarTodos(false); sigue = true; porGuardar = true;
     } else if (porGuardar) { guardarSitios(); revuelto(); }
-    const paseando = suVida.paso(gatoAntes ? Math.min(.05, (ahora - gatoAntes) / 1000) : .016); gatoAntes = ahora;
-    if (paseando) { sinTocar += dt; moverGato(); if (comun.conSol.value && !activos && (!calma || turno++ % 3 === 0)) sombrear(); }
+    const paseando = duendes.paso(duendesAntes ? Math.min(.05, (ahora - duendesAntes) / 1000) : .016); duendesAntes = ahora;
+    if (paseando) { sinTocar += dt; if (comun.conSol.value && !activos) sombrear(); }
     if (mecidos.size) { volver(dt); sigue = true; }
-    soloGato = paseando && !sigue; sigue ||= paseando;
+    soloDuendes = paseando && !sigue; sigue ||= paseando;
     acomodar(); rotular(); rotularNuevo(); pintor.render(escena, camara);
     if (f && f.t === 1) f.fin?.();
     if (sigue) despertar(); else antes = 0;
@@ -672,8 +671,12 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     }
     return mejor;
   }
-  /** ¿El dedo cayó sobre el gato, y nada lo tapa? */
-  function alGato() { const p = gato.S.p, c = v.set(p.x, p.y + .19, p.z), l = c.distanceTo(R.origin); if (R.distanceToPoint(c) > .15 + l * .01 || l > (lejosFijo()?.d ?? 99) + .25) return false; const d = daruma(false); return !d || d.b.position.distanceTo(R.origin) > l; }
+  /** ¿Sobre cuál duende cayó el dedo, si nada lo tapa? */
+  function alDuende() {
+    let mejor = null, cual = Infinity; const pared = lejosFijo()?.d ?? 99, d = daruma(false), tapa = d ? d.b.position.distanceTo(R.origin) : 99;
+    for (const x of duendes.grupo) { const l = x.c.distanceTo(R.origin), falta = R.distanceToPoint(x.c) - x.R * 1.3; if (falta > l * .012 || l > pared + .15 || l > tapa) continue; if (l + falta * 20 < cual) { cual = l + falta * 20; mejor = x; } }
+    return mejor;
+  }
   function afiche() {
     let r = null, cerca_ = Infinity;
     for (const [n, c] of cuelga) {
@@ -712,7 +715,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     lienzo.setPointerCapture(e.pointerId);
     if (cerca) { const o = cerca.terminado ? null : ojoEn(e, cerca); if (o) { toque = { ojo: true }; trazo = { d: cerca, ojo: o.i, puntos: [o.p] }; } return; }
     if (viaje) return;
-    apuntar(e); const miau = alGato(); toque = { x: e.clientX, y: e.clientY, gx: giro.tx, gy: giro.ty, d: miau ? null : daruma(), miau, movido: false }; despertar();
+    apuntar(e); const duende = alDuende(); toque = { x: e.clientX, y: e.clientY, gx: giro.tx, gy: giro.ty, d: duende ? null : daruma(), duende, movido: false }; despertar();
   };
   lienzo.onpointermove = e => {
     if (!toque) return;
@@ -733,7 +736,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     if (trazo) { const x = trazo; trazo = null; if (x.puntos.length === 1) { if (e.type !== 'pointerup') return; x.d.ojos.trazos.push({ ojo: x.ojo, puntos: x.puntos }); gota(x.d.ojos, x.ojo); } alPintar(x.d.id, structuredClone(x.d.ojos.trazos)); return; }
     if (preso) { const b = preso.b; if (Math.hypot(b.velocity.x, b.velocity.z) > 1.3) aflojar(); else { suelto = preso; suelto.cuando = performance.now(); } preso = null; setTimeout(revuelto, 60); setTimeout(() => { revuelto(); guardarSitios(); }, 2500); return despertar(); }
     if (t.movido || e.type !== 'pointerup') return;
-    if (t.miau) { sinTocar = 0; suVida.atender(); return despertar(); }
+    if (t.duende) { sinTocar = 0; if (!quieto) duendes.asustar(t.duende); return despertar(); }
     if (t.d) { if (t.d.tam === 'g') return acercar(t.d); if (firmes.length) aflojar(); const b = t.d.b; b.wakeUp(); b.angularVelocity.x += R.direction.z * 6; b.angularVelocity.z -= R.direction.x * 6 + Math.random() * 2 - 1; despertar(); return alTocar({ id: t.d.id }); }
     apuntar(e); const a = afiche(); alTocar(a && { afiche: a });
   };
@@ -753,6 +756,6 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     brincar(id) { const d = todos.get(id); if (!d || quieto) return; d.b.wakeUp(); d.b.velocity.y = 1.6; d.b.angularVelocity.set(0, 0, 1.5); despertar(); },
     /** Al volver de un proyecto la cámara sube; al salir del Taller deja de dibujar. */
     mostrar(si) { if (!si && porGuardar) guardarSitios(); visible = si; antes = 0; if (si) { sinTocar = 0; medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
-    pruebas: { gato, suVida, cuadro, escena, rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
+    pruebas: { duendes, arte, cuadro, escena, rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
   };
 }
