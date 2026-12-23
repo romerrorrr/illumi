@@ -14,6 +14,7 @@ import { verMesa, soltarMesa } from './mesa.js';
 import { medidas } from './quieta.js';
 import { verAyuda } from './ayuda.js';
 import './hoja.js';
+import { pagina } from './fantasma.js';
 
 const $ = s => document.querySelector(s);
 const vista = $('#vista');
@@ -96,6 +97,7 @@ async function pintar() {
   if (cambio || viejos.length !== nuevos.length) vista.replaceChildren(...nuevos);
   else nuevos.forEach((n, i) => { if (n !== viejos[i] && !iguales(n, viejos[i])) viejos[i].replaceWith(n); });
   document.body.dataset.vista = seccion;
+  pagina(seccion);
   for (const a of document.querySelectorAll('[data-seccion]')) {
     const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', ruta: 'feed', indice: 'taller', cuaderno: 'taller', mesa: 'taller', hacer: 'taller' }[seccion] || seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
@@ -151,9 +153,16 @@ document.addEventListener('visibilitychange', sincronizar);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) {
   const habia = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js');
-  // Versión nueva: recarga sola, salvo que haya algo a medio escribir.
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !escribiendo() && !$('#hoja').open && !$('.mesa') && $('#subrayado').hidden) location.reload(); });
+  let nueva = false, ultima = 0;
+  // Versión nueva: recarga sola, salvo que haya algo a medio escribir o una hoja abierta; entonces espera a que se cierre.
+  const estrenar = () => { if (nueva && !escribiendo() && !$('#hoja').open && !$('.mesa') && $('#subrayado').hidden) { nueva = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { nueva = habia; estrenar(); });
+  setInterval(estrenar, 5000);
+  // Una pestaña que se queda abierta no se entera sola: pregunta al volver a ella y cada tanto.
+  const registro = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+  const buscar = () => { if (document.hidden || Date.now() - ultima < 60e3) return; ultima = Date.now(); registro.then(r => r.update()).catch(() => {}); };
+  document.addEventListener('visibilitychange', buscar);
+  setInterval(buscar, 15 * 60e3);
 }
 await mudar();
 await pintar();

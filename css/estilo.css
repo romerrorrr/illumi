@@ -363,6 +363,9 @@ dialog .nota,dialog label{color:var(--gris)}
 .aviso button{color:var(--rojo);background:none;border:0;padding:8px 0 8px 14px;text-decoration:underline;cursor:pointer}
 @media (max-height:740px){.carta.imagen .marco{height:42dvh}}
 
+/* El fantasmita en píxel. Va debajo del menú y nunca recibe toques. */
+.fantasma{position:absolute;z-index:1;inset:0 auto auto 0;width:96px;height:96px;image-rendering:pixelated;pointer-events:none}
+
 /* Celular de lado: el muro se recorre hacia la derecha y el menú sigue en el piso */
 @media (orientation:landscape) and (max-height:540px){
   :root{--arriba:0px;--menu:calc(50px + env(safe-area-inset-bottom)*.6);--izq:max(28px,env(safe-area-inset-left));--der:max(28px,env(safe-area-inset-right));--alto:calc(var(--pantalla) - var(--menu))}
