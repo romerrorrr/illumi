@@ -48,6 +48,9 @@ async function alrededor(p) {
   })).then(x => x.filter(Boolean)));
 }
 
+/** Sin imagen en la pieza, un enlace para buscarla. Bing también abre en China. */
+export const buscarla = r => !r.imagen && h('p', { className: 'buscarla' }, enlace('https://www.bing.com/images/search?q=' + encodeURIComponent(`${r.autor} ${r.titulo}`), 'Buscar imágenes'));
+
 /** Lo que va en lugar de la imagen cuando no hay una: una frase de la obra, o lo que se vería u oiría. */
 const cartel = ({ texto, pie }, clase = '') => h('div', { className: 'cartel ' + clase }, h('p', { className: texto.length > 90 ? 'larga' : '' }, texto), dato(pie));
 
@@ -158,7 +161,7 @@ export async function verFeed(fecha) {
       const src = e.imagen && await urlDe('feed/img/' + e.imagen.archivo);
       return h('article', { className: 'extra' },
         !e.imagen ? h('a', { className: 'mirar', href: e.url, target: '_blank', rel: 'noopener' }, await portada(e)) : h('button', { type: 'button', className: 'mirar', 'aria-label': 'Ver completa: ' + e.imagen.pie, onclick: () => src && ver(src, e.imagen.pie, { de: e, archivo: e.imagen.archivo }) }, await portada(e)),
-        h('div', { className: 'cedula' }, h('h2', {}, e.titulo), dato(`${e.autor}, ${e.anio}`), dato(e.medio), e.fuera && dato('Fuera de tu zona'),
+        h('div', { className: 'cedula' }, h('h2', {}, e.titulo), dato(`${e.autor}, ${e.anio}`), dato(e.medio), buscarla(e), e.fuera && dato('Fuera de tu zona'),
         h('details', {}, h('summary', {}, 'Qué es esto'), subrayable('p', {}, e.texto, e, 'feed/' + d.fecha), h('p', {}, enlace(e.url, e.enlace))),
         await gusto(e), await llegada(e)));
     })),
@@ -175,7 +178,7 @@ export async function verLectura(id) {
   return [
     h('p', { className: 'volver' }, h('a', { href: '#feed/' + d.fecha }, 'Volver al feed')),
     h('article', { className: 'lectura' },
-      p.imagen ? await imagen(p.imagen, 'ancha', p) : cartel(p.cartel, 'ancha'),
+      p.imagen ? await imagen(p.imagen, 'ancha', p) : cartel(p.cartel, 'ancha'), buscarla(p),
       ficha(p), h('h1', {}, p.titulo), dato(p.medio),
       subrayable('p', { className: 'entrada' }, p.entrada, p, 'leer/' + p.id),
       ...(await Promise.all(p.lectura.map(async s => [

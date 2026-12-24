@@ -2,7 +2,7 @@
 import { uno } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, avisar } from './util.js';
-import { dias, imagen, gusto, llegada, minutos } from './feed.js';
+import { dias, imagen, buscarla, gusto, llegada, minutos } from './feed.js';
 import { subrayable, cambiar, cambiarTexto, paraDespues, paraEjercicio } from './subrayar.js';
 import { hacerTarea } from './tareas.js';
 
@@ -58,7 +58,7 @@ export async function verCartas(id) {
 
   const cartas = await Promise.all(p.cartas.map(async (c, i) => h('section', { className: 'carta ' + c.tipo },
     c.imagen && await imagen(c.imagen, '', p),
-    h('div', { className: 'dice' }, contenido[c.tipo](c, p)),
+    h('div', { className: 'dice' }, contenido[c.tipo](c, p), i === 0 && buscarla(p)),
     h('div', { className: 'fila separada' }, paso(i + 1),
       h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p, c.imagen) }, 'Guardar')))));
 
