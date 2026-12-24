@@ -11,7 +11,7 @@ export const ETAPAS = ['semilla', 'prueba', 'obra'];
 export const MAX_VIDEO = 25 * 1024 * 1024;
 const BORRADOR = 'illumi.borrador';
 /** Lo que va a medias se guarda aparte por cada referente. Lo que ya traía texto o imagen no lleva borrador. */
-const borradorDe = ({ nota, ref, inicial, extra }) => nota || inicial || extra?.recorte ? null : ref ? `${BORRADOR}.${extra?.cuentamelo ? 'cuento.' : ''}${ref.id}` : BORRADOR;
+const borradorDe = ({ nota, ref, inicial, extra }) => nota || inicial || extra?.recorte?.marcas ? null : ref ? `${BORRADOR}.${extra?.cuentamelo ? 'cuento.' : ''}${ref.id}` : BORRADOR;
 const hoja = document.querySelector('#hoja');
 const nuevoId = iso => iso.replace(/\D/g, '').slice(0, 17);
 
@@ -106,9 +106,10 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra, alGu
     alGuardar?.(queda);
   } },
   h('div', { className: 'fila separada arriba' }, h('button', { type: 'button', className: 'lineal', onclick: cerrar }, 'Cerrar'), h('button', { type: 'submit', className: 'boton' }, 'Guardar')),
-  h('label', { htmlFor: 'texto', className: 'frase' }, titulo || (nota ? 'Editar nota' : ref ? `¿Qué le robas a ${ref.titulo}?` : 'Una idea')),
+  h('label', { htmlFor: 'texto', className: 'frase' }, titulo || (nota ? 'Editar nota' : ref ? `De ${ref.titulo}` : 'Una idea')),
   tira, campo,
-  h('div', { className: 'etapas', role: 'group', 'aria-label': 'Etapa de la idea' }, ETAPAS.map(x => h('button', { type: 'button', 'aria-pressed': String(x === etapa), onclick: e => {
+  // Una idea nueva no se clasifica: eso se hace después, si crece.
+  nota && h('div', { className: 'etapas', role: 'group', 'aria-label': 'Etapa de la idea' }, ETAPAS.map(x => h('button', { type: 'button', 'aria-pressed': String(x === etapa), onclick: e => {
     etapa = x;
     for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
   } }, x[0].toUpperCase() + x.slice(1)))),

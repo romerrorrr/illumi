@@ -3,7 +3,7 @@ import { cartelito } from './cartel.js';
 import { uno, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, avisar } from './util.js';
-import { dias, imagen, buscarla, gusto, llegada, minutos } from './feed.js';
+import { dias, imagen, buscarla, opinar, minutos } from './feed.js';
 import { subrayable, cambiar, cambiarTexto, paraDespues, paraEjercicio } from './subrayar.js';
 import { hacerTarea } from './tareas.js';
 
@@ -83,7 +83,7 @@ export async function verCartas(id) {
 
   const cierre = h('section', { className: 'carta cierre' },
     h('div', { className: 'dice' }, h('div', { className: 'hilos' }, h('h2', {}, '¿Qué hilo seguimos?'), await hilos(p)),
-      h('div', { className: 'despues' }, await gusto(p), await llegada(p),
+      h('div', { className: 'despues' }, await opinar(p),
         h('p', {}, h('a', { href: '#leer/' + p.id }, `Leer la historia completa, ${minutos(p)} min`)),
         h('p', {}, h('a', { href: '#feed/' + d.fecha }, 'Ver los dos extras')))),
     paso(total));
