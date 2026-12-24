@@ -3,7 +3,7 @@
 import { WebGLRenderer, Scene, Group, PerspectiveCamera, OrthographicCamera, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Raycaster, Mesh, InstancedMesh,
   InstancedBufferAttribute, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, BoxGeometry, ShaderMaterial, MeshBasicMaterial, TextureLoader, CanvasTexture, DataTexture,
   DepthTexture, WebGLRenderTarget, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, DoubleSide, DynamicDrawUsage, UnsignedIntType } from 'three';
-import { pintar, vida } from './papel.js';
+import { pintar, vida, ALTO as ALTO_E } from './papel.js';
 import { World, Body, Vec3, Sphere, Box, SAPBroadphase, Quaternion as Giro } from 'cannon-es';
 
 const MODELOS = new URL('modelo/', import.meta.url).href;
@@ -258,6 +258,17 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   const arriba = new Vec3(0, 1, 0), uu = new Vec3();
   // Si uno queda atorado contra una orilla, el peso de la base lo termina de levantar. Si en un rato no puede, se queda como está, para no gastar.
   mundo.addEventListener('preStep', () => { for (const d of lista) { const b = d.b; if (b.sleepState === Body.SLEEPING) continue; b.quaternion.vmult(arriba, uu); if (uu.y < .985) { b.angularVelocity.x -= uu.z * .11; b.angularVelocity.z += uu.x * .11; if (b.sleepState && uu.y < .95 && (d.terco = (d.terco || 0) + 1) < 600) b.wakeUp(); if (b.velocity.lengthSquared() > .09) d.terco = 0; } else d.terco = 0; } });
+  // El espíritu también pesa, aunque poquito. Él se mueve solo y solo se suelta cuando algo lo golpea.
+  const cuerpoE = new Body({ mass: .16, linearDamping: .3, angularDamping: .55, allowSleep: false, type: Body.KINEMATIC }), elEspiritu = { id: 'espiritu', b: cuerpoE, h: ALTO_E };
+  cuerpoE.addShape(new Sphere(.085), new Vec3(0, .085 - ALTO_E * .45, 0)); cuerpoE.addShape(new Sphere(.065), new Vec3(0, .225 - ALTO_E * .45, 0));
+  cuerpoE.addEventListener('collide', e => {
+    const d = lista.find(d => d.b === e.body); if (!d) return; const a = d.b.position, b = cuerpoE.position, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz) || 1, v = d.b.velocity, w = cuerpoE.velocity, suya = (v.x * dx + v.y * dy + v.z * dz) / l;
+    espiritu.golpe(d, suya - (w.x * dx + w.y * dy + w.z * dz) / l, suya, dx / l, dz / l);
+  });
+  const peso = { b: cuerpoE,
+    soltar(rueda) { cuerpoE.type = Body.DYNAMIC; cuerpoE.fixedRotation = !rueda; cuerpoE.updateMassProperties(); }, tomar() { cuerpoE.type = Body.KINEMATIC; cuerpoE.velocity.setZero(); cuerpoE.angularVelocity.setZero(); cuerpoE.quaternion.set(0, 0, 0, 1); },
+    seguir(x, y, z, dt) { const p = cuerpoE.position, k = dt ? 1 / dt : 0; cuerpoE.velocity.set(acotar((x - p.x) * k, -1, 1), acotar((y - p.y) * k, -1, 1), acotar((z - p.z) * k, -1, 1)); p.set(x, y, z); cuerpoE.aabbNeedsUpdate = true; },
+    tapa(abajo, arriba_) { cuerpoE.shapes[0].collisionFilterMask = abajo ? -1 : 0; cuerpoE.shapes[1].collisionFilterMask = abajo && arriba_ ? -1 : 0; } };
   function aCasa(d) { d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.position.set(d.casa.x, d.casa.y + CM * d.h + .001, d.casa.z); d.b.quaternion.setFromEuler(0, d.vuelta, 0); d.b.sleep(); }
 
   /* ---------- en qué sitio va cada uno ---------- */
@@ -298,7 +309,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   function leerSitios() { try { const x = JSON.parse(localStorage.getItem(SITIOS)) || {}; for (const id in x) { const g = x[id]; if (!Array.isArray(g) || g.length !== 8 || !g.every(Number.isFinite) || Math.abs(g[0]) > 3 || g[1] < 0 || g[1] > 3.2 || Math.abs(g[2]) > 3.2) delete x[id]; } return x; } catch { return {}; } }
   function guardarSitios() {
     porGuardar = false; const x = {}, r = n => Math.round(n * 1e4) / 1e4;
-    for (const d of lista) if (!d.seVa) { const p = d.b.position, q = d.b.quaternion; x[d.id] = [r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), (d.terminado ? 1 : 0) + (d.b.sleepState === Body.SLEEPING ? 0 : 2)]; }
+    for (const d of lista) if (!d.seVa) { const { p, q } = d.corrido || { p: d.b.position, q: d.b.quaternion }; x[d.id] = [r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), (d.terminado ? 1 : 0) + (d.b.sleepState === Body.SLEEPING ? 0 : 2)]; }
     try { localStorage.setItem(SITIOS, JSON.stringify(x)); } catch { /* Sin espacio: solo se pierde el lugar. */ }
   }
   /** ¿Cabe uno de esa altura en ese sitio sin tocar a nadie? */
@@ -307,7 +318,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   function encimaDe(d, van = new Set([d])) { for (const o of lista) if (!van.has(o) && o.b.position.y - d.b.position.y > d.h * .35 && o.b.position.distanceTo(d.b.position) < (o.h + d.h) * .56) { van.add(o); encimaDe(o, van); } return van; }
   // Mientras se mueve uno, los demás están firmes: ni se empujan ni se corren. Vuelven a ser livianos cuando ese se queda quieto, o si se lanza.
   let firmes = [], suelto = null;
-  function afirmar(d) { aflojar(); const van = encimaDe(d); for (const o of lista) if (!van.has(o) && o.b.sleepState === Body.SLEEPING) { o.b.type = Body.KINEMATIC; firmes.push(o); } else if (o !== d && van.has(o)) o.b.wakeUp(); }
+  function afirmar(d) { aflojar(); d.corrido = null; const van = encimaDe(d); for (const o of lista) if (!van.has(o) && o.b.sleepState === Body.SLEEPING) { o.b.type = Body.KINEMATIC; firmes.push(o); } else if (o !== d && van.has(o)) o.b.wakeUp(); }
   function aflojar() { for (const o of firmes) { o.b.type = Body.DYNAMIC; o.b.velocity.setZero(); o.b.angularVelocity.setZero(); } firmes = []; suelto = null; }
   const nombres = new Map(), cercanos = new Map();
   /** Los sitios alrededor de un proyecto, del más cercano al más lejano. */
@@ -349,7 +360,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     lista = [...todos.values()];
     for (const [id, b] of nombres) if (!todos.has(id) || todos.get(id).terminado) { b.remove(); nombres.delete(id); }
     for (const d of lista) if (d.tam === 'g' && !d.terminado) { let b = nombres.get(d.id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span')); b.onclick = () => acercar(todos.get(d.id)); letreros.append(b); nombres.set(d.id, b); } b.firstChild.textContent = d.nombre; }
-    repartir(); acomodarTodos(true); if (!llegaron) { llegaron = true; espiritu.empezar(); } revuelto(); if (nuevos.length) porGuardar = true; despertar();
+    repartir(); acomodarTodos(true); if (!llegaron) { llegaron = true; espiritu.empezar(); mundo.addBody(cuerpoE); } revuelto(); if (nuevos.length) porGuardar = true; despertar();
     if (todos.has(nuevo) && !viaje) presentar(todos.get(nuevo));
   }
   /** Al nacer uno, la vista se gira hacia él y por un momento dice qué es. */
@@ -550,8 +561,13 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (k === 1) { p.copy(m.p); d.b.quaternion.copy(m.q); d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.sleep(); d.puesto = false; mecidos.delete(d); acomodarTodos(false); }
     }
   }
-  const pA = new Vector3(), pB = new Vector3(), espiritu = vida(arte, { ocupado: NO_PASA, sitios: SITIOS_, camara, toque: toque_, solo: () => sinTocar > 150,
-    darumas: () => lista.map(d => ({ d, x: d.b.position.x, y: d.b.position.y - CM * d.h, z: d.b.position.z, h: d.h, v: d.b.sleepState === Body.SLEEPING || mecidos.has(d) ? 0 : d.b.velocity.length() })),
+  const pA = new Vector3(), pB = new Vector3(), espiritu = vida(arte, { ocupado: NO_PASA, sitios: SITIOS_, camara, toque: toque_, cuerpo: peso,
+    // La punta de su cabeza y hacia dónde apunta.
+    cima(d) { if (!todos.has(d.id)) return null; const p = d.b.position, k = (.985 - CM) * d.h; d.b.quaternion.vmult(arriba, uu); return { x: p.x + uu.x * k, y: p.y + uu.y * k, z: p.z + uu.z * k, ux: uu.x, uy: uu.y, uz: uu.z }; },
+    /** Lo va a correr un poquito: se acuerda de dónde lo dejaste tú, y ese es el lugar que se guarda. */
+    corre(d, vuelve) { if (vuelve) d.corrido = null; else d.corrido ||= { p: d.b.position.clone(), q: d.b.quaternion.clone() }; },
+    solo: () => sinTocar > 150,
+    darumas: () => lista.map(d => ({ d, x: d.b.position.x, y: d.b.position.y - CM * d.h, z: d.b.position.z, h: d.h, v: d.b.sleepState === Body.SLEEPING || mecidos.has(d) ? 0 : d.b.velocity.length(), preso: d === preso })),
     alto: (x, y, z) => rayo2(pA.set(x, y, z), pB.set(x, -.2, z))?.y ?? 0, pasa: (a, b) => !rayo2(a, b) }, luzEn, { quieto });
   let espirituAntes = 0, llegaron = false;
   async function ponerHora() {
@@ -617,13 +633,15 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     giro.x += (giro.tx - giro.x) * k; giro.y += (giro.ty - giro.y) * k;
     let sigue = Math.abs(giro.tx - giro.x) + Math.abs(giro.ty - giro.y) > .0008 || !!toque;
     const f = viaje && viaje.t < 1 && viaje; if (f) { f.t = quieto ? 1 : Math.min(1, f.t + dt / f.dura); sigue = true; }
-    const activos = preso || lista.some(d => d.b.sleepState !== Body.SLEEPING || d.crece !== 1 || d.seVa);
+    const activos = preso || espiritu.fisico() || lista.some(d => d.b.sleepState !== Body.SLEEPING || d.crece !== 1 || d.seVa);
     if (activos) {
       resto = Math.min(resto + dt, .034); while (resto >= PASO) { if (preso) empujar(); mundo.step(PASO); resto -= PASO; }
       for (const d of [...lista]) {
         if (d.seVa) { d.seVa.t += dt / 1.3; d.crece = Math.max(.001, 1 - suave(Math.min(1, d.seVa.t))); if (d.seVa.t >= 1) { sacar(d); repartir(); acomodarTodos(true); d.seVa.fin(); } }
         else if (d.crece < 1) d.crece = Math.min(1, d.crece + dt * 3.4);
         if (d.b.position.y < -1 || Math.abs(d.b.position.x) > 3.2) aCasa(d);
+        // Si lleva rato temblando en el mismo punto, ya está quieto: se duerme, para no gastar.
+        if (d.b.sleepState === Body.SLEEPING || d === preso || mecidos.has(d) || !d.ancla || d.ancla.p.distanceTo(d.b.position) > .012) d.ancla = { p: d.b.position.clone(), t: 0 }; else if ((d.ancla.t += dt) > 6) { d.b.sleep(); d.ancla = null; }
       }
       if (suelto && (suelto.b.sleepState === Body.SLEEPING || !todos.has(suelto.id) || ahora - suelto.cuando > 5000)) aflojar();
       acomodarTodos(false); sigue = true; porGuardar = true;
@@ -700,6 +718,8 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   function seguir() {
     const r = lejosFijo(), h = preso.h; if (!r) return;
     objetivo.set(r.p.x, r.p.y, r.p.z); if (r.n.y > .6) objetivo.y += h * .3 + .06; else objetivo.addScaledVector(v.set(r.n.x, r.n.y, r.n.z), h * .5);
+    // Si el dedo pasa por encima del espíritu, el daruma va a su misma distancia: así le pega, en vez de pasar por detrás.
+    if (preso !== elEspiritu) { const c = espiritu.grupo[0].c, l = R.direction.dot(v.copy(c).sub(R.origin)), k = suave(acotar(1.6 - R.distanceToPoint(c) / (h * .43 + .12), 0, 1)); if (k && l > 0 && l < r.d) { R.at(l, v); objetivo.lerp(v, k); } }
     objetivo.x = acotar(objetivo.x, -DERECHA + h * .5, DERECHA - h * .5); objetivo.y = acotar(objetivo.y, h * .3, 3); objetivo.z = acotar(objetivo.z, -FONDO + h * .5, 2.6);
   }
   function empujar() {
@@ -710,10 +730,10 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (Math.min(Math.hypot(p.x - b.position.x, p.z - b.position.z), Math.hypot(p.x - b.position.x - dx * a, p.z - b.position.z - dz * a)) < junta) { alto = Math.max(alto, cima); if (b.position.y < cima - .04) choca = true; }
     }
     v.set(choca ? dx * .12 : dx, alto - b.position.y, choca ? dz * .12 : dz).multiplyScalar(12).clampLength(0, 3.4);
-    b.angularVelocity.x += (v.z - b.velocity.z) * .1; b.angularVelocity.z -= (v.x - b.velocity.x) * .1; b.angularVelocity.scale(.985, b.angularVelocity);
+    if (preso !== elEspiritu) { b.angularVelocity.x += (v.z - b.velocity.z) * .1; b.angularVelocity.z -= (v.x - b.velocity.x) * .1; } b.angularVelocity.scale(.985, b.angularVelocity);
     b.quaternion.vmult(arriba, uu); b.angularVelocity.x -= uu.z * .4; b.angularVelocity.z += uu.x * .4; b.velocity.set(v.x, v.y, v.z); b.wakeUp();
   }
-  function revuelto() { const x = lista.some(d => Math.hypot(d.b.position.x - d.ideal.p.x, d.b.position.z - d.ideal.p.z) > .06); if (x !== desorden) { desorden = x; alDesordenar(x); } }
+  function revuelto() { const x = lista.some(d => !d.corrido && Math.hypot(d.b.position.x - d.ideal.p.x, d.b.position.z - d.ideal.p.z) > .06); if (x !== desorden) { desorden = x; alDesordenar(x); } }
   lienzo.onpointerdown = e => {
     if (toque) return;
     lienzo.setPointerCapture(e.pointerId);
@@ -731,13 +751,15 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
     if (!toque.movido && Math.hypot(dx, dy) < 8) return;
     toque.movido = true;
-    if (toque.d && !toque.d.fijo) { if (preso !== toque.d) { preso = toque.d; afirmar(preso); } apuntar(e); seguir(); preso.b.wakeUp(); }
+    const lleva = toque.tocado && !quieto ? elEspiritu : toque.d;
+    if (lleva && !lleva.fijo) { if (preso !== lleva) { preso = lleva; afirmar(preso); if (lleva === elEspiritu) espiritu.agarrar(); } apuntar(e); seguir(); preso.b.wakeUp(); }
     else { const ancho = Math.min(W, 520); giro.tx = acotar(toque.gx - dx / ancho * 1.5, -1, 1); giro.ty = acotar(toque.gy + dy / ancho * 1.6, -1, 1); }
     despertar();
   };
   lienzo.onpointerup = lienzo.onpointercancel = e => {
     if (!toque) return; const t = toque; toque = null;
     if (trazo) { const x = trazo; trazo = null; if (x.puntos.length === 1) { if (e.type !== 'pointerup') return; x.d.ojos.trazos.push({ ojo: x.ojo, puntos: x.puntos }); gota(x.d.ojos, x.ojo); } alPintar(x.d.id, structuredClone(x.d.ojos.trazos)); return; }
+    if (preso === elEspiritu) { const w = cuerpoE.velocity; preso = null; aflojar(); espiritu.soltar(Math.hypot(w.x, w.z)); return despertar(); }
     if (preso) { const b = preso.b; if (Math.hypot(b.velocity.x, b.velocity.z) > 1.3) aflojar(); else { suelto = preso; suelto.cuando = performance.now(); } preso = null; setTimeout(revuelto, 60); setTimeout(() => { revuelto(); guardarSitios(); }, 2500); return despertar(); }
     if (t.movido || e.type !== 'pointerup') return;
     if (t.tocado) { sinTocar = 0; if (!quieto) espiritu.asustar(); return despertar(); }
@@ -752,7 +774,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
 
   return {
     lienzo, poner, afiches, regresar, acercar: id => acercar(id === 'daruma' ? elViejo : todos.get(id)),
-    ordenar() { aflojar(); for (const d of lista) { d.casa = d.ideal.p; d.vuelta = d.ideal.r; aCasa(d); } guardarSitios(); acomodarTodos(true); desorden = false; alDesordenar(false); despertar(); },
+    ordenar() { aflojar(); for (const d of lista) { d.corrido = null; d.casa = d.ideal.p; d.vuelta = d.ideal.r; aCasa(d); } guardarSitios(); acomodarTodos(true); desorden = false; alDesordenar(false); despertar(); },
     borrarUltimo() { if (!cerca) return; const o = cerca.ojos, u = o.trazos.pop(); if (u) { entintar(o, u.ojo); alPintar(cerca.id, structuredClone(o.trazos)); } },
     /** Se va del cuarto: hace una reverencia y se encoge. */
     despedir(id) { const d = todos.get(id); return new Promise(si => { if (!d || quieto) return si(); d.b.wakeUp(); d.b.angularVelocity.set(4.5, 0, 0); setTimeout(() => { d.seVa = { t: 0, fin: si }; d.b.wakeUp(); despertar(); }, 900); despertar(); }); },

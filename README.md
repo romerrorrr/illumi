@@ -16,4 +16,4 @@ Cada capa se ve desde la entrada, así que lo que un objeto tapa toma su color. 
 
 Lo que se ve por la ventana es un barrio aparte (`barrio.py`), visto desde la entrada en tres distancias y con tres luces: `barrio.py 75 48 salida cielo0 cielo1 … luces2` y luego `empacar_barrio.py salida cuarto/modelo`. Los números que imprime van en `ESC_BARRIO`.
 
-El espíritu de papel que vive en el cuarto está en `cuarto/papel.js`: `pintar` lo dibuja y `vida` decide qué hace. Los sitios a los que va están en `SITIOS_`, en `cuarto/fuente.js`. En las demás páginas sale un fantasmita en píxel, que está en `js/fantasma.js`. No usan archivos de Blender.
+El espíritu de papel que vive en el cuarto está en `cuarto/papel.js`: `pintar` lo dibuja y `vida` decide qué hace. Los sitios a los que va están en `SITIOS_`, en `cuarto/fuente.js`. También tiene peso (`cuerpoE`): se mueve solo, y cuando un daruma lo golpea o lo levantas con el dedo manda la física hasta que se pone de pie. En las demás páginas sale un fantasmita en píxel, que está en `js/fantasma.js`. No usan archivos de Blender.
