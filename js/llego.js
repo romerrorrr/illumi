@@ -1,4 +1,5 @@
 // Todo lo que llegó: cada referente que se ha mostrado, semana por semana, con lo que rom dijo de él y el resumen de la semana.
+import { cartelito } from './cartel.js';
 import { todos, urlDe } from './almacen.js';
 import { h, dato, fechaDia } from './util.js';
 
@@ -37,7 +38,7 @@ export async function verLlego(lista, claves) {
   };
   const imagen = (ruta, alt) => src.get(ruta) && h('img', { src: src.get(ruta), alt, loading: 'lazy' });
   const pieza = ({ r, d, o }) => h('a', { className: 'llegado', href: r === d.principal ? (r.cartas ? '#ver/' : '#leer/') + r.id : '#feed/' + d.fecha },
-    r.imagen ? h('span', { className: 'cuadrito' }, imagen('feed/img/' + r.imagen.archivo, '')) : h('span', { className: 'cuadrito palabras', 'aria-hidden': 'true' }, r.cartel.texto),
+    r.imagen ? h('span', { className: 'cuadrito' }, imagen('feed/img/' + r.imagen.archivo, '')) : h('span', { className: 'cuadrito' }, cartelito(r.cartel)),
     h('span', { className: 'dice' }, h('strong', {}, r.titulo), h('span', { className: 'dato' }, `${r.autor}. ${fechaDia(d.fecha)}`), o.marcas && h('span', { className: 'dato marcas' }, o.marcas), o.texto && h('span', { className: 'apunte' }, o.texto)));
 
   return (cabe, buscando) => {
