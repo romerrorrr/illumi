@@ -166,7 +166,9 @@ summary::-webkit-details-marker{display:none}
 details p{padding-bottom:12px}
 .opinar{display:grid;gap:4px;width:min(100%,350px);font-size:16px}
 .opinar .like{font-size:16px}
-.cedula .opinar{width:min(330px,calc(100vw - 64px))}
+.cedula .opinar{width:min(330px,calc(100vw - 64px));font-size:15px}
+.cedula .opinar .like{font-size:15px}
+.cedula .opinar .respuestas{column-gap:16px}
 .respuestas{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
 .mitades{display:grid;justify-items:start}
 .opinar [hidden]{display:none}
