@@ -27,7 +27,7 @@ export async function piezas() {
   const refs = new Map((await dias()).flatMap(d => [
     [d.principal.id, { r: d.principal, d, ir: (d.principal.cartas ? '#ver/' : '#leer/') + d.principal.id }],
     ...d.extras.map(e => [e.id, { r: e, d, ir: '#feed/' + d.fecha }])]));
-  const lista = (await todos('gustos')).filter(g => !g.borrada && refs.has(g.id)).map(g => {
+  const lista = (await todos('gustos')).filter(g => !g.borrada && refs.get(g.id)?.r.imagen).map(g => {
     const { r, ir } = refs.get(g.id);
     return { que: 'gusto', de: g.id, cuando: g.cuando, ruta: 'feed/img/' + r.imagen.archivo, alt: r.imagen.pie, titulo: g.titulo, texto: g.porque, abrir: () => { location.hash = ir; } };
   });
@@ -65,6 +65,7 @@ export async function verArchivo(dato_) {
   const todo = [
     ...imagenes,
     ...subs.filter(s => !s.imagen).map(s => ({ que: 'subrayado', de: s.ref.id, para: s.para, cuando: s.creada, frase: s.texto, titulo: s.ref.titulo, texto: s.porque, abrir: () => { location.hash = irA(s); } })),
+    ...(await todos('gustos')).filter(g => !g.borrada).flatMap(g => lista.flatMap(d => [d.principal, ...d.extras].filter(r => r.id === g.id && !r.imagen).map(r => ({ que: 'gusto', de: g.id, cuando: g.cuando, escrito: r.cartel.texto, titulo: g.titulo, texto: g.porque, abrir: () => { location.hash = r === d.principal ? (r.cartas ? '#ver/' : '#leer/') + r.id : '#feed/' + d.fecha; } })))),
     ...(await todos('notas')).filter(n => !n.borrada && n.texto && !n.subrayado && !conImagen.has(n.creada)).map(n => ({ que: 'nota', de: n.ref?.id, cuando: n.creada, escrito: n.texto, titulo: n.ref?.titulo, abrir: () => { location.hash = `#cuaderno/${diaDe(n.creada)}~${n.id}`; } })),
     ...await Promise.all(mios.map(async x => {
       const src = x.archivos?.[0] && await urlDe(x.archivos[0].ruta), forma = src && await medir(src);
