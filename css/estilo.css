@@ -465,6 +465,7 @@ dialog .nota,dialog label{color:var(--gris)}
   .c-rojo .encima .boton{background:var(--rojo);color:#fff}
   .encima .dato{color:var(--gris)}
   .encima h2{font-size:clamp(30px,5.4vw,46px)}
+  .encima h2.largo{font-size:clamp(24px,3.7vw,46px)}
   .entrada{font-size:16px}
   .alrededor{display:flex;gap:44px;padding:36px 0 0 44px}
   .alrededor button:nth-child(n){margin:0}
