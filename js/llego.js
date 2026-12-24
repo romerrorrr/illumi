@@ -28,7 +28,7 @@ export async function verLlego(lista, claves) {
   const vivos = async t => new Map((await todos(t)).filter(x => !x.borrada).map(x => [x.id, x]));
   const [gustos, senales, semanas] = await Promise.all(['gustos', 'senales', 'semanas'].map(vivos));
   const ojo = (await todos('ojo')).flatMap(o => o.imagenes);
-  const src = new Map(await Promise.all([...lista.flatMap(d => [d.principal, ...d.extras]).map(r => 'feed/img/' + r.imagen.archivo), ...ojo.map(i => 'ojo/img/' + i.archivo)].map(async r => [r, await urlDe(r)])));
+  const src = new Map(await Promise.all([...lista.flatMap(d => [d.principal, ...d.extras]).filter(r => r.imagen).map(r => 'feed/img/' + r.imagen.archivo), ...ojo.map(i => 'ojo/img/' + i.archivo)].map(async r => [r, await urlDe(r)])));
 
   const opinion = id => {
     const g = gustos.get(id), s = senales.get(id) || {};
@@ -37,7 +37,7 @@ export async function verLlego(lista, claves) {
   };
   const imagen = (ruta, alt) => src.get(ruta) && h('img', { src: src.get(ruta), alt, loading: 'lazy' });
   const pieza = ({ r, d, o }) => h('a', { className: 'llegado', href: r === d.principal ? (r.cartas ? '#ver/' : '#leer/') + r.id : '#feed/' + d.fecha },
-    h('span', { className: 'cuadrito' }, imagen('feed/img/' + r.imagen.archivo, '')),
+    r.imagen ? h('span', { className: 'cuadrito' }, imagen('feed/img/' + r.imagen.archivo, '')) : h('span', { className: 'cuadrito palabras', 'aria-hidden': 'true' }, r.cartel.texto),
     h('span', { className: 'dice' }, h('strong', {}, r.titulo), h('span', { className: 'dato' }, `${r.autor}. ${fechaDia(d.fecha)}`), o.marcas && h('span', { className: 'dato marcas' }, o.marcas), o.texto && h('span', { className: 'apunte' }, o.texto)));
 
   return (cabe, buscando) => {
