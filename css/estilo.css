@@ -197,9 +197,14 @@ details p{padding-bottom:12px}
 .ojo .salir{padding:10px 0}
 .ojo .cuadro{display:grid;place-items:center;height:58svh;min-height:260px}
 .ojo .cuadro img{max-width:100%;max-height:58svh;box-shadow:var(--colgada)}
+.ojo .corto{height:39svh;min-height:200px}
+.ojo .corto img{max-height:39svh}
+@media (max-height:620px) and (orientation:portrait){.ojo .corto{height:27svh;min-height:0}.ojo .corto img{max-height:27svh}}
 .responde{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .responde .boton{justify-content:center;padding:0 6px;white-space:nowrap;letter-spacing:-.01em}
 .responde .si{background:var(--rojo);color:#fff}
+.responde .lineal{grid-column:1/3}
+.de-que{display:grid;gap:2px;font-size:16px;line-height:1.4}
 .responde [aria-pressed=true]{outline:2px solid var(--tinta);outline-offset:2px}
 .juntas{columns:2;column-gap:14px;margin:12px 0 20px}
 .juntas img{display:block;width:100%;margin-bottom:14px;box-shadow:var(--colgada)}
@@ -529,7 +534,7 @@ dialog .nota,dialog label{color:var(--gris)}
   [data-vista=hacer] .reto{padding-top:0;height:auto}
   .ojo{grid-template-columns:minmax(0,1fr) 260px;column-gap:28px;align-content:start}
   .ojo>.separada{grid-column:1/3}
-  .ojo .cuadro{grid-row:2/7;height:calc(var(--alto) - 90px);min-height:0}
-  .ojo .cuadro img{max-height:calc(var(--alto) - 90px)}
+  .ojo .cuadro:nth-child(n){grid-row:2/8;height:calc(var(--alto) - 90px);min-height:0}
+  .ojo .cuadro:nth-child(n) img{max-height:calc(var(--alto) - 90px)}
   .ojo>:not(.cuadro):not(.separada){grid-column:2}
 }

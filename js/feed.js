@@ -6,6 +6,7 @@ import { abrirHoja } from './hoja.js';
 import { dibujar } from './dibujo.js';
 import { foto } from './marcas.js';
 import { invitacion } from './ojo.js';
+import { duda } from './duda.js';
 import { rutaDe, deRuta, repaso } from './ruta.js';
 import { subrayable, contestadas, vuelve, guardarImagen } from './subrayar.js';
 import { semana } from './semana.js';
@@ -49,8 +50,8 @@ async function alrededor(p) {
   })).then(x => x.filter(Boolean)));
 }
 
-/** Sin imagen en la pieza, un enlace para buscarla. Bing también abre en China. */
-export const buscarla = r => !r.imagen && h('p', { className: 'buscarla' }, enlace('https://www.bing.com/images/search?q=' + encodeURIComponent(`${r.autor} ${r.titulo}`), 'Buscar imágenes'));
+/** Sin imagen en la pieza, un enlace para buscarla. */
+export const buscarla = r => !r.imagen && h('p', { className: 'buscarla' }, enlace('https://www.google.com/search?udm=2&q=' + encodeURIComponent(`${r.autor} ${r.titulo}`), 'Buscar imágenes'));
 
 /** Imagen grande, colgada. Sin imagen, un cartel con palabras. */
 async function portada(r) {
@@ -154,6 +155,7 @@ export async function verFeed(fecha) {
     ...await contestadas(d),
     await rutaDe(d),
     await alrededor(p),
+    n === 0 && await duda(d),
     n === 0 && await invitacion(),
     ...await Promise.all(d.extras.map(async e => {
       const src = e.imagen && await urlDe('feed/img/' + e.imagen.archivo);
