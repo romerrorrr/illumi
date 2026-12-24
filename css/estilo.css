@@ -164,7 +164,17 @@ body:has(.principal) .estado{display:inline-block;color:#fff}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px;list-style:none}
 summary::-webkit-details-marker{display:none}
 details p{padding-bottom:12px}
-.gusto{display:grid;gap:8px;width:100%}
+.opinar{display:grid;gap:4px;width:min(100%,350px);font-size:16px}
+.opinar .like{font-size:16px}
+.cedula .opinar{width:min(330px,calc(100vw - 64px));font-size:15px}
+.cedula .opinar .like{font-size:15px}
+.cedula .opinar .respuestas{column-gap:16px}
+.respuestas{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
+.mitades{display:grid;justify-items:start}
+.opinar [hidden]{display:none}
+.opinar button:not(.lineal,.boton,.like){min-height:44px;padding:0;color:var(--gris);background:none;border:0;cursor:pointer}
+.opinar .respuestas [aria-pressed=true],.opinar .mitades [aria-pressed=true]{color:var(--rojo);font-weight:700}
+.opinar>.dato{color:var(--gris)}
 .like{display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:0;font-weight:700;background:none;border:0;cursor:pointer}
 .chispa{width:27px;height:22px;background:#a9a59d;-webkit-mask:url(../iconos/simbolo.svg) center/contain no-repeat;mask:url(../iconos/simbolo.svg) center/contain no-repeat}
 .like[aria-pressed=true] .chispa{background:var(--rojo)}
@@ -172,7 +182,6 @@ details p{padding-bottom:12px}
 .pedir{display:flex;flex-wrap:wrap;gap:0 20px}
 .pedir button{min-height:44px;padding:0;color:var(--gris);background:none;border:0;cursor:pointer}
 .pedir [aria-pressed=true]{color:var(--rojo);font-weight:700}
-.llegada .dato{color:var(--gris)}
 .linea-ruta{display:grid;gap:2px;padding:26px 0 0;text-decoration:none}
 .linea-ruta strong{font-size:22px;line-height:1.25;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .parrafo{max-width:34em}

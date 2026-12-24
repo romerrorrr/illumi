@@ -12,6 +12,7 @@ import { subrayable, contestadas, vuelve, guardarImagen } from './subrayar.js';
 import { semana } from './semana.js';
 import { resumenNuevo } from './llego.js';
 import { cuentoDe } from './darumas.js';
+import { aMesa } from './mesas.js';
 
 export const dias = async () => (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
 const enlace = (url, texto) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texto);
@@ -67,72 +68,72 @@ export async function imagen(img, clase = '', de) {
 }
 
 /** Cuando gusta una parte y la otra no. */
-export const MITADES = { idea: 'La idea sí, cómo se ve no', forma: 'Cómo se ve sí, la idea no' };
+export const MITADES = { idea: 'La idea sí, cómo se ve no', forma: 'Cómo se ve sí, la idea no', medias: 'A medias' };
 
-/** Por qué llegó hoy, y qué decir de él: que no convence, que solo una parte, que ya se conocía o lo que sea, sin tener que marcar nada. */
-export async function llegada(r) {
-  const caja = h('div', { className: 'llegada' });
-  let comentando = false, fila = Promise.resolve();
+/** Qué dice de una pieza: una sola respuesta, un solo sitio para escribir y a dónde llevarla. Todo es opcional. */
+export async function opinar(r) {
+  const leer = async () => {
+    const g = await uno('gustos', r.id), s = await uno('senales', r.id) || {}, si = !!g && !g.borrada;
+    const dice = si ? 'si' : s.pedido === 'menos' ? 'no' : s.mitad ? 'medias' : null;
+    // Lo de antes podía estar repartido entre el porqué y el comentario: se junta sin perder nada.
+    return { g, s, si, dice, texto: [...new Set([si && g.porque, dice === 'no' && s.porque, s.comentario].filter(Boolean))].join('\n') };
+  };
+  let fila = Promise.resolve();
   // Uno detrás de otro: así un toque no borra lo que se estaba escribiendo.
-  const poner = cambio => fila = fila.then(async () => anotar('senales', { ...await uno('senales', r.id), id: r.id, titulo: r.titulo, cuando: new Date().toISOString(), ...cambio }));
-  const pintar = async enfocar => {
-    await fila;
-    const s = await uno('senales', r.id) || {}, no = s.pedido === 'menos';
-    const boton = (texto, si, cambio, dice, luego) => h('button', { type: 'button', 'aria-pressed': String(si), onclick: async e => {
-      const n = [...e.currentTarget.parentNode.children].indexOf(e.currentTarget);
-      await poner(cambio); await pintar(!si && luego && 'no-' + r.id);
-      if (!(!si && luego)) caja.querySelectorAll('.pedir button')[n].focus({ preventScroll: true });
-      if (!si && dice) avisar(dice);
-    } }, texto);
-    const comentar = h('button', { type: 'button', 'aria-pressed': String(!!s.comentario), 'aria-expanded': String(!!(comentando || s.mitad || s.comentario)), onclick: async () => { comentando = true; await pintar('comentario-' + r.id); } }, 'Comentar');
-    caja.replaceChildren(...[r.llega && dato('Llegó porque ' + r.llega), h('div', { className: 'pedir' },
-      // Al quitarlo se conserva lo escrito, por si fue sin querer.
-      boton('No me convence', no, { pedido: no ? null : 'menos', ...(!no && { mitad: null }) }, '', true),
-      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco algo menos conocido, o algo nuevo de lo mismo.'),
-      // Son una respuesta en sí. El comentario queda abierto por si hay algo que agregar.
-      ...Object.entries(MITADES).map(([cual, texto]) => boton(texto, s.mitad === cual, s.mitad === cual ? { mitad: null } : { mitad: cual, pedido: null }, 'Anotado. Si quieres, cuenta por qué.')),
-      comentar),
-      ...(no ? [h('label', { htmlFor: 'no-' + r.id }, '¿Qué no te convence?'), escribible({ id: 'no-' + r.id, valor: s.porque, ayuda: 'El tema, cómo se ve, no sé…', guardar: porque => poner({ porque }) })] : []),
-      ...(comentando || s.mitad || s.comentario ? [h('label', { htmlFor: 'comentario-' + r.id }, '¿Qué te pareció?'), escribible({ id: 'comentario-' + r.id, valor: s.comentario, ayuda: 'Qué sí, qué no, a qué te recuerda…', guardar: async comentario => { await poner({ comentario }); comentar.setAttribute('aria-pressed', String(!!comentario)); } })] : [])].filter(Boolean));
-    if (enfocar) caja.querySelector('#' + enfocar).focus();
+  const cambiar = que => fila = fila.then(async () => {
+    const antes = await leer(), { dice, texto, mitad = antes.s.mitad, ...mas } = { dice: antes.dice, texto: antes.texto, ...que(antes) };
+    const cuando = new Date().toISOString(), si = dice === 'si';
+    // El porqué de un "Me gusta" vive con él. Si cambia de respuesta, lo escrito se va con ella.
+    if (si) await anotar('gustos', { id: r.id, titulo: r.titulo, autor: r.autor, etiquetas: r.etiquetas, ...antes.g, borrada: undefined, cuando: antes.si ? antes.g.cuando : cuando, porque: texto });
+    else if (antes.si) await anotar('gustos', { ...antes.g, borrada: true });
+    const s = { pedido: dice === 'no' ? 'menos' : null, mitad: dice === 'medias' ? mitad || 'medias' : null, porque: dice === 'no' ? texto : null, comentario: si || dice === 'no' ? null : texto || null, ...mas };
+    if (Object.entries(s).some(([k, v]) => (antes.s[k] ?? null) !== v)) await anotar('senales', { ...antes.s, id: r.id, titulo: r.titulo, cuando, ...s });
+  });
+
+  const inicio = await leer();
+  let visto = inicio.texto;
+  const campo = escribible({ id: 'dice-' + r.id, valor: inicio.texto, nombre: 'Qué te dejó', guardar: texto => cambiar(a => {
+    // Si mientras tanto llegó algo escrito en otro celular, quedan los dos.
+    visto = a.texto && a.texto !== visto && a.texto !== texto ? a.texto + '\n' + texto : texto;
+    return { texto: visto };
+  }) });
+  const escribir = campo.querySelector('textarea');
+  const respuesta = (cual, ...dentro) => h('button', { type: 'button', className: cual === 'si' ? 'like' : '', onclick: async () => {
+    await cambiar(a => ({ dice: a.dice === cual ? null : cual, mitad: null }));
+    if ((await pintar()).dice === cual && cual !== 'medias') escribir.focus();
+  } }, ...dentro);
+  const botones = { si: respuesta('si', h('span', { className: 'chispa', 'aria-hidden': 'true' }), 'Me gusta'), medias: respuesta('medias', 'A medias'), no: respuesta('no', 'No me convence') };
+  const mitades = Object.fromEntries(['idea', 'forma'].map(cual => [cual, h('button', { type: 'button', onclick: async () => {
+    await cambiar(a => ({ dice: 'medias', mitad: a.s.mitad === cual ? 'medias' : cual }));
+    pintar();
+  } }, MITADES[cual])]));
+  const partes = h('div', { className: 'mitades' }, Object.values(mitades));
+  const conocia = h('button', { type: 'button', onclick: async () => {
+    await cambiar(a => ({ conocia: !a.s.conocia }));
+    if ((await pintar()).s.conocia) avisar('Listo. Busco algo menos conocido, o algo nuevo de lo mismo.');
+  } }, 'Ya lo conocía');
+  const pintar = async () => {
+    const a = await leer();
+    for (const [cual, b] of Object.entries(botones)) b.setAttribute('aria-pressed', String(a.dice === cual));
+    for (const [cual, b] of Object.entries(mitades)) b.setAttribute('aria-pressed', String(a.s.mitad === cual));
+    conocia.setAttribute('aria-pressed', String(!!a.s.conocia));
+    partes.hidden = a.dice !== 'medias';
+    escribir.placeholder = { si: '¿Por qué? La luz, la voz, no sé…', no: '¿Qué no te convence?', medias: '¿Qué sí y qué no?' }[a.dice] || 'Escribe algo, si quieres…';
+    return a;
   };
   await pintar();
-  return caja;
+  return h('div', { className: 'opinar' }, r.llega && dato('Llegó porque ' + r.llega), h('div', { className: 'respuestas', role: 'group', 'aria-label': '¿Qué te pareció?' }, Object.values(botones)), partes, campo,
+    h('div', { className: 'respuestas' }, h('button', { type: 'button', className: 'lineal', onclick: () => usar(r) }, 'Usar en un proyecto'), conocia));
 }
 
-/** El like y su porqué. */
-export async function gusto(r) {
-  const caja = h('div', { className: 'gusto' });
-  const pintar = async () => {
-    const g = await uno('gustos', r.id);
-    const si = g && !g.borrada;
-    const base = { id: r.id, titulo: r.titulo, autor: r.autor, etiquetas: r.etiquetas, sha: g?.sha, cuando: si ? g.cuando : new Date().toISOString() };
-    const boton = h('button', { type: 'button', className: 'like', 'aria-pressed': String(!!si), onclick: async () => {
-      if (si) {
-        const antes = g;
-        await anotar('gustos', { ...g, borrada: true });
-        if (g.porque) avisar('Quitaste el me gusta.', { texto: 'Deshacer', hacer: async () => { await anotar('gustos', { ...antes, borrada: undefined }); pintar(); } });
-        await pintar();
-        caja.querySelector('.like').focus();
-      } else {
-        await anotar('gustos', { ...base, porque: '' });
-        await pintar();
-        caja.querySelector('textarea').focus();
-      }
-    } }, h('span', { className: 'chispa', 'aria-hidden': 'true' }), 'Me gusta');
-    const robo = h('button', { type: 'button', className: 'lineal', onclick: () => abrirHoja({ ref: { id: r.id, titulo: r.titulo } }) }, 'Robarle algo');
-    const nodos = [h('div', { className: 'fila' }, boton, robo)];
-    if (si) {
-      const campo = escribible({ id: 'porque-' + r.id, valor: g.porque, ayuda: 'La luz, la voz, no sé…', guardar: async porque => {
-        const ahora = await uno('gustos', r.id);
-        if (ahora && !ahora.borrada) await anotar('gustos', { ...ahora, porque });
-      } });
-      nodos.push(h('label', { htmlFor: 'porque-' + r.id }, '¿Por qué?'), campo);
-    }
-    caja.replaceChildren(...nodos);
-  };
-  await pintar();
-  return caja;
+/** Lo que se lleva para algo propio: queda en el cuaderno y, con la imagen, en la mesa del proyecto que escoja. */
+function usar(r) {
+  const img = r.imagen, ref = { id: r.id, titulo: r.titulo };
+  abrirHoja({ ref, titulo: `¿Qué usarías de ${r.titulo}?`, extra: img && { recorte: { imagen: img.archivo } }, alGuardar: nota => {
+    const f = img && img.alto / img.ancho, alto = img ? Math.round(260 * f) : 0;
+    aMesa([img && { tipo: 'foto', ruta: 'feed/img/' + img.archivo, w: 260, f, alto, texto: r.titulo, ref },
+      nota.texto && { tipo: 'nota', texto: nota.texto, papel: 'blanco', t: 18, w: 260, alto: 60 + Math.ceil(nota.texto.length / 26) * 25, x: img ? 284 : 0, ref }].filter(Boolean));
+  } });
 }
 
 /** Lo que respondí a lo que rom contó con sus palabras. */
@@ -168,7 +169,7 @@ export async function verFeed(fecha) {
         !e.imagen ? h('a', { className: 'mirar', href: e.url, target: '_blank', rel: 'noopener' }, await portada(e)) : h('button', { type: 'button', className: 'mirar', 'aria-label': 'Ver completa: ' + e.imagen.pie, onclick: () => src && ver(src, e.imagen.pie, { de: e, archivo: e.imagen.archivo }) }, await portada(e)),
         h('div', { className: 'cedula' }, h('h2', {}, e.titulo), dato(`${e.autor}, ${e.anio}`), dato(e.medio), buscarla(e), e.fuera && dato('Fuera de tu zona'),
         h('details', {}, h('summary', {}, 'Qué es esto'), subrayable('p', {}, e.texto, e, 'feed/' + d.fecha), h('p', {}, enlace(e.url, e.enlace))),
-        await gusto(e), await llegada(e)));
+        await opinar(e)));
     })),
     // Una sola pregunta al día fuera de las tarjetas.
     !d.duda && (n === 0 && await vuelve(d) || repaso(d)),
@@ -190,7 +191,7 @@ export async function verLectura(id) {
       ...(await Promise.all(p.lectura.map(async s => [
         h('h2', {}, s.titulo), s.imagen && await imagen(s.imagen, '', p), ...s.parrafos.map(t => subrayable('p', {}, t, p, 'leer/' + p.id))]))).flat(),
       h('aside', { className: 'papel' }, dato('Para probar'), subrayable('p', { className: 'frase' }, p.robar, p, 'leer/' + p.id)),
-      await gusto(p), await llegada(p), await deRuta(d),
+      await opinar(p), await deRuta(d),
       h('section', { className: 'enlaces' }, dato('Para ver'), h('ul', {}, p.ver.map(v => h('li', {}, enlace(v.url, v.texto)))),
         dato('De dónde salió esto'), h('ul', {}, p.fuentes.map(v => h('li', {}, enlace(v.url, v.texto)))))),
   ];
