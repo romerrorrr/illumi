@@ -52,7 +52,10 @@ async function alrededor(p) {
 export const buscarla = r => !r.imagen && h('p', { className: 'buscarla' }, enlace('https://www.bing.com/images/search?q=' + encodeURIComponent(`${r.autor} ${r.titulo}`), 'Buscar imágenes'));
 
 /** Lo que va en lugar de la imagen cuando no hay una: una frase de la obra, o lo que se vería u oiría. */
-const cartel = ({ texto, pie }, clase = '') => h('div', { className: 'cartel ' + clase }, h('p', { className: texto.length > 90 ? 'larga' : '' }, texto), dato(pie));
+const cartel = ({ texto, pie }, clase = '') => {
+  const ja = /[ぁ-ヿ]/.test(texto); // Con su idioma, el celular dibuja los kanji japoneses y no los chinos.
+  return h('div', { className: 'cartel ' + clase }, h('p', { className: texto.length > (ja ? 45 : 90) ? 'larga' : '', lang: ja ? 'ja' : '' }, texto), dato(pie));
+};
 
 /** Imagen grande, colgada. Sin imagen, un cartel con palabras. */
 async function portada(r) {
