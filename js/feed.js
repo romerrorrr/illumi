@@ -1,3 +1,4 @@
+import { cartel, colorDe } from './cartel.js';
 import { todos, uno, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, fechaDia, avisar, escribible } from './util.js';
@@ -50,12 +51,6 @@ async function alrededor(p) {
 
 /** Sin imagen en la pieza, un enlace para buscarla. Bing también abre en China. */
 export const buscarla = r => !r.imagen && h('p', { className: 'buscarla' }, enlace('https://www.bing.com/images/search?q=' + encodeURIComponent(`${r.autor} ${r.titulo}`), 'Buscar imágenes'));
-
-/** Lo que va en lugar de la imagen cuando no hay una: una frase de la obra, o lo que se vería u oiría. */
-const cartel = ({ texto, pie }, clase = '') => {
-  const ja = /[ぁ-ヿ]/.test(texto); // Con su idioma, el celular dibuja los kanji japoneses y no los chinos.
-  return h('div', { className: 'cartel ' + clase }, h('p', { className: texto.length > (ja ? 45 : 90) ? 'larga' : '', lang: ja ? 'ja' : '' }, texto), dato(pie));
-};
 
 /** Imagen grande, colgada. Sin imagen, un cartel con palabras. */
 async function portada(r) {
@@ -149,7 +144,7 @@ export async function verFeed(fecha) {
   const ir = (p.cartas ? '#ver/' : '#leer/') + p.id;
   return [
     h('h1', { className: 'oculto' }, 'Feed del ' + fechaDia(d.fecha)),
-    h('article', { className: 'principal' + (g && !g.borrada ? ' marcada' : '') + (p.imagen ? '' : ' sin-imagen') },
+    h('article', { className: 'principal' + (g && !g.borrada ? ' marcada' : '') + (p.imagen ? '' : ' sin-imagen ' + colorDe(p.cartel)) },
       h('a', { className: 'mirar', href: ir, tabIndex: -1, 'aria-hidden': 'true' }, await portada(p)),
       h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),

@@ -1,4 +1,5 @@
 // El Archivo: todo lo que rom guardó, con su fuente. Se ordena solo, de lo más nuevo a lo más viejo.
+import { cartelito } from './cartel.js';
 import { todos, uno, urlDe } from './almacen.js';
 import { h, dato, sinTildes, fechaDia } from './util.js';
 import { dias, ver } from './feed.js';
@@ -65,7 +66,7 @@ export async function verArchivo(dato_) {
   const todo = [
     ...imagenes,
     ...subs.filter(s => !s.imagen).map(s => ({ que: 'subrayado', de: s.ref.id, para: s.para, cuando: s.creada, frase: s.texto, titulo: s.ref.titulo, texto: s.porque, abrir: () => { location.hash = irA(s); } })),
-    ...(await todos('gustos')).filter(g => !g.borrada).flatMap(g => lista.flatMap(d => [d.principal, ...d.extras].filter(r => r.id === g.id && !r.imagen).map(r => ({ que: 'gusto', de: g.id, cuando: g.cuando, escrito: r.cartel.texto, titulo: g.titulo, texto: g.porque, abrir: () => { location.hash = r === d.principal ? (r.cartas ? '#ver/' : '#leer/') + r.id : '#feed/' + d.fecha; } })))),
+    ...(await todos('gustos')).filter(g => !g.borrada).flatMap(g => lista.flatMap(d => [d.principal, ...d.extras].filter(r => r.id === g.id && !r.imagen).map(r => ({ que: 'gusto', de: g.id, cuando: g.cuando, escrito: r.cartel.texto, cartel: r.cartel, titulo: g.titulo, texto: g.porque, abrir: () => { location.hash = r === d.principal ? (r.cartas ? '#ver/' : '#leer/') + r.id : '#feed/' + d.fecha; } })))),
     ...(await todos('notas')).filter(n => !n.borrada && n.texto && !n.subrayado && !conImagen.has(n.creada)).map(n => ({ que: 'nota', de: n.ref?.id, cuando: n.creada, escrito: n.texto, titulo: n.ref?.titulo, abrir: () => { location.hash = `#cuaderno/${diaDe(n.creada)}~${n.id}`; } })),
     ...await Promise.all(mios.map(async x => {
       const src = x.archivos?.[0] && await urlDe(x.archivos[0].ruta), forma = src && await medir(src);
@@ -79,9 +80,9 @@ export async function verArchivo(dato_) {
   const muro = h('div', { className: 'muro-archivo' }), chips = h('div', { className: 'chips' }), paras = h('div', { className: 'chips' });
   const chip = (k, valor, texto) => h('button', { type: 'button', 'aria-pressed': String(busca[k] === valor), onclick: () => { busca[k] = busca[k] === valor ? '' : valor; if (k === 'que') busca.para = ''; filtrar(); } }, texto);
   const pieza = x => h('button', { type: 'button', className: `pieza ${x.src ? 'imagen' : x.frase ? 'frase-sub' : 'escrito'} ${x.tipo || ''}`, onclick: x.abrir },
-    x.src && (x.tipo === 'video' ? cuadro(x) : foto(x.src, x.alt, x.marcas)), x.frase && h('span', { className: 'cita' }, h('mark', {}, x.frase.length > 220 ? x.frase.slice(0, 220) + '…' : x.frase)), x.escrito && h('span', { className: 'cita' }, x.escrito.length > 220 ? x.escrito.slice(0, 220) + '…' : x.escrito),
+    x.src && (x.tipo === 'video' ? cuadro(x) : foto(x.src, x.alt, x.marcas)), x.frase && h('span', { className: 'cita' }, h('mark', {}, x.frase.length > 220 ? x.frase.slice(0, 220) + '…' : x.frase)), x.cartel ? cartelito(x.cartel) : x.escrito && h('span', { className: 'cita' }, x.escrito.length > 220 ? x.escrito.slice(0, 220) + '…' : x.escrito),
     x.titulo && h('span', { className: 'dato' }, x.titulo), x.texto && h('span', { className: 'apunte' }, x.texto));
-  const alto = x => (x.src ? x.forma : 0) + ((x.frase || x.escrito || '').slice(0, 220).length / 26 * .16) + (x.titulo ? .15 : 0) + ((x.texto || '').length / 30 * .12) + .25;
+  const alto = x => (x.src ? x.forma : x.cartel ? 1.25 : 0) + ((x.frase || x.escrito || '').slice(0, 220).length / 26 * .16) + (x.titulo ? .15 : 0) + ((x.texto || '').length / 30 * .12) + .25;
 
   function filtrar() {
     const q = sinTildes(busca.texto.trim()).split(/\s+/).filter(Boolean), cabe = (...t) => { const s = sinTildes(t.filter(Boolean).join(' ')); return q.every(p => s.includes(p)); };
