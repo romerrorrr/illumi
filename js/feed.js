@@ -66,7 +66,10 @@ export async function imagen(img, clase = '', de) {
   return h('figure', { className: clase }, caja, h('figcaption', {}, img.pie));
 }
 
-/** Por qué llegó hoy, y qué decir de él: que no convence, que ya se conocía o lo que sea, sin tener que marcar nada. */
+/** Cuando gusta una parte y la otra no. */
+export const MITADES = { idea: 'La idea sí, cómo se ve no', forma: 'Cómo se ve sí, la idea no' };
+
+/** Por qué llegó hoy, y qué decir de él: que no convence, que solo una parte, que ya se conocía o lo que sea, sin tener que marcar nada. */
 export async function llegada(r) {
   const caja = h('div', { className: 'llegada' });
   let comentando = false, fila = Promise.resolve();
@@ -81,14 +84,16 @@ export async function llegada(r) {
       if (!(!si && luego)) caja.querySelectorAll('.pedir button')[n].focus({ preventScroll: true });
       if (!si && dice) avisar(dice);
     } }, texto);
-    const comentar = h('button', { type: 'button', 'aria-pressed': String(!!s.comentario), 'aria-expanded': String(comentando || !!s.comentario), onclick: async () => { comentando = true; await pintar('comentario-' + r.id); } }, 'Comentar');
+    const comentar = h('button', { type: 'button', 'aria-pressed': String(!!s.comentario), 'aria-expanded': String(!!(comentando || s.mitad || s.comentario)), onclick: async () => { comentando = true; await pintar('comentario-' + r.id); } }, 'Comentar');
     caja.replaceChildren(...[r.llega && dato('Llegó porque ' + r.llega), h('div', { className: 'pedir' },
       // Al quitarlo se conserva lo escrito, por si fue sin querer.
-      boton('No me convence', no, { pedido: no ? null : 'menos' }, '', true),
-      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco cosas menos conocidas.'),
+      boton('No me convence', no, { pedido: no ? null : 'menos', ...(!no && { mitad: null }) }, '', true),
+      boton('Ya lo conocía', !!s.conocia, { conocia: !s.conocia }, 'Listo. Busco algo menos conocido, o algo nuevo de lo mismo.'),
+      // Son una respuesta en sí. El comentario queda abierto por si hay algo que agregar.
+      ...Object.entries(MITADES).map(([cual, texto]) => boton(texto, s.mitad === cual, s.mitad === cual ? { mitad: null } : { mitad: cual, pedido: null }, 'Anotado. Si quieres, cuenta por qué.')),
       comentar),
       ...(no ? [h('label', { htmlFor: 'no-' + r.id }, '¿Qué no te convence?'), escribible({ id: 'no-' + r.id, valor: s.porque, ayuda: 'El tema, cómo se ve, no sé…', guardar: porque => poner({ porque }) })] : []),
-      ...(comentando || s.comentario ? [h('label', { htmlFor: 'comentario-' + r.id }, '¿Qué te pareció?'), escribible({ id: 'comentario-' + r.id, valor: s.comentario, ayuda: 'La idea sí, cómo se ve no…', guardar: async comentario => { await poner({ comentario }); comentar.setAttribute('aria-pressed', String(!!comentario)); } })] : [])].filter(Boolean));
+      ...(comentando || s.mitad || s.comentario ? [h('label', { htmlFor: 'comentario-' + r.id }, '¿Qué te pareció?'), escribible({ id: 'comentario-' + r.id, valor: s.comentario, ayuda: 'Qué sí, qué no, a qué te recuerda…', guardar: async comentario => { await poner({ comentario }); comentar.setAttribute('aria-pressed', String(!!comentario)); } })] : [])].filter(Boolean));
     if (enfocar) caja.querySelector('#' + enfocar).focus();
   };
   await pintar();

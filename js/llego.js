@@ -1,5 +1,6 @@
 // Todo lo que llegó: cada referente que se ha mostrado, semana por semana, con lo que rom dijo de él y el resumen de la semana.
 import { cartelito } from './cartel.js';
+import { MITADES } from './feed.js';
 import { todos, urlDe } from './almacen.js';
 import { h, dato, fechaDia } from './util.js';
 
@@ -33,7 +34,7 @@ export async function verLlego(lista, claves) {
 
   const opinion = id => {
     const g = gustos.get(id), s = senales.get(id) || {};
-    return { marcas: [g && 'Me gusta', s.pedido === 'menos' && 'No me convence', s.conocia && 'Ya lo conocía', s.comentario && 'Lo comentaste'].filter(Boolean).join('. '),
+    return { marcas: [g && 'Me gusta', s.pedido === 'menos' && 'No me convence', MITADES[s.mitad], s.conocia && 'Ya lo conocía', s.comentario && 'Lo comentaste'].filter(Boolean).join('. '),
       texto: [g?.porque, s.pedido === 'menos' && s.porque, s.comentario].filter(Boolean).join('\n') };
   };
   const imagen = (ruta, alt) => src.get(ruta) && h('img', { src: src.get(ruta), alt, loading: 'lazy' });
@@ -51,7 +52,7 @@ export async function verLlego(lista, claves) {
     }
     const vistas = ojo.map(i => ({ i, s: senales.get('ojo-' + i.id) })).filter(({ i, s }) => s && cabe(i.pie, i.idea, i.rasgos.join(' '), s.porque));
     if (vistas.length) nodos.push(h('details', { open: buscando }, h('summary', {}, `Las imágenes para conocer tu ojo (${vistas.length})`), ...vistas.map(({ i, s }) =>
-      h('div', { className: 'llegado' }, h('span', { className: 'cuadrito' }, imagen('ojo/img/' + i.archivo, '')), h('span', { className: 'dice' }, h('strong', {}, i.pie), h('span', { className: 'dato marcas' }, s.reaccion === 'si' ? 'Te llamó' : s.reaccion === 'idea' ? 'La idea sí, cómo se ve no' : 'No era para ti'), s.porque && h('span', { className: 'apunte' }, s.porque))))));
+      h('div', { className: 'llegado' }, h('span', { className: 'cuadrito' }, imagen('ojo/img/' + i.archivo, '')), h('span', { className: 'dice' }, h('strong', {}, i.pie), h('span', { className: 'dato marcas' }, s.reaccion === 'si' ? 'Te llamó' : s.reaccion === 'idea' ? MITADES.idea : 'No era para ti'), s.porque && h('span', { className: 'apunte' }, s.porque))))));
     return nodos.length ? nodos : [h('p', { className: 'vacio' }, 'Nada con esas palabras.')];
   };
 }
