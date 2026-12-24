@@ -1,5 +1,6 @@
 // El referente del día en tarjetas: una idea por pantalla, preguntas para adivinar y algo para probar.
-import { uno } from './almacen.js';
+import { cartelito } from './cartel.js';
+import { uno, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, avisar } from './util.js';
 import { dias, imagen, buscarla, gusto, llegada, minutos } from './feed.js';
@@ -50,6 +51,16 @@ const contenido = {
   pregunta,
 };
 
+/** Lo de hoy al lado de algo que ya llegó, para comparar. */
+async function pareja(id, p) {
+  const antes = (await dias()).flatMap(d => [d.principal, ...d.extras]).find(r => r.id === id);
+  if (!antes) return null;
+  return h('div', { className: 'pareja' }, await Promise.all([antes, p].map(async r => {
+    const src = r.imagen && await urlDe('feed/img/' + r.imagen.archivo);
+    return h('figure', {}, h('span', { className: 'cuadrito' }, r.imagen ? src && h('img', { src, alt: r.imagen.pie }) : cartelito(r.cartel)), h('figcaption', { className: 'dato' }, r.titulo));
+  })));
+}
+
 export async function verCartas(id) {
   const d = (await dias()).find(x => x.principal.id === id);
   if (!d?.principal.cartas) return null;
@@ -58,7 +69,7 @@ export async function verCartas(id) {
 
   const cartas = await Promise.all(p.cartas.map(async (c, i) => h('section', { className: 'carta ' + c.tipo },
     c.imagen && await imagen(c.imagen, '', p),
-    h('div', { className: 'dice' }, contenido[c.tipo](c, p), i === 0 && buscarla(p)),
+    h('div', { className: 'dice' }, c.une && await pareja(c.une, p), contenido[c.tipo](c, p), i === 0 && buscarla(p)),
     h('div', { className: 'fila separada' }, paso(i + 1),
       h('button', { type: 'button', className: 'lineal', onclick: guardar(c.tipo === 'pregunta' ? `${c.titulo}\n${c.respuesta}` : `${c.titulo}\n${c.texto}`, p, c.imagen) }, 'Guardar')))));
 

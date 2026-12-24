@@ -170,7 +170,8 @@ export async function verFeed(fecha) {
         h('details', {}, h('summary', {}, 'Qué es esto'), subrayable('p', {}, e.texto, e, 'feed/' + d.fecha), h('p', {}, enlace(e.url, e.enlace))),
         await gusto(e), await llegada(e)));
     })),
-    n === 0 && await vuelve(d) || repaso(d),
+    // Una sola pregunta al día fuera de las tarjetas.
+    !d.duda && (n === 0 && await vuelve(d) || repaso(d)),
     lista.length > 1 && h('section', { className: 'antes' }, dato('Otros días'), h('ul', {}, lista.filter(x => x !== d).map(x =>
       h('li', {}, h('a', { href: '#feed/' + x.fecha }, h('span', { className: 'dato' }, fechaDia(x.fecha)), x.principal.titulo))))),
   ];
