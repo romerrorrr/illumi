@@ -120,7 +120,7 @@ async function bajarArchivos(arbol) {
   const gusta = new Set((await todos('senales')).filter(s => s.mirar && (s.reaccion === 'encanta' || s.reaccion === 'si')).map(s => s.id));
   const mirar = (await todos('mirar')).sort((a, b) => b.id.localeCompare(a.id)).flatMap((g, n) => g.imagenes.filter(i => n < GRUPOS || gusta.has('mirar-' + i.id)).map(i => 'mirar/img/' + i.archivo));
   const yo = (await todos('yo')).flatMap(g => g.temas.flatMap(t => t.imagenes.flat()));
-  for (const ruta of [...dias.slice(0, 1).flatMap(rutasDe), ...yo, ...mirar, ...dias.slice(1).flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
+  for (const ruta of [...dias.slice(0, 1).flatMap(rutasDe), ...yo, ...mirar, ...dias.slice(1).flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...mesas.flatMap(m => (m.piezas || []).map(p => p.ruta).filter(Boolean)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;
     await poner('archivos', { ruta, tipo: tipoDe(ruta), datos: await bajar(arbol.get(ruta)), subido: true });
     contar('datos');
