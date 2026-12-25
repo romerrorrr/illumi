@@ -153,7 +153,7 @@ export async function verFeed(fecha) {
     h('h1', { className: 'oculto' }, 'Feed del ' + fechaDia(d.fecha)),
     h('article', { className: 'principal' + (g && !g.borrada ? ' marcada' : '') + (p.imagen ? '' : ' sin-imagen ' + colorDe(p.cartel)) },
       h('a', { className: 'mirar', href: ir, tabIndex: -1, 'aria-hidden': 'true' }, await portada(p)),
-      h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', {}, p.titulo), h('p', { className: 'entrada' }, p.entrada),
+      h('div', { className: 'encima' }, dato(`Nº ${lista.length - n}, ${fechaDia(d.fecha)}. ${p.autor}, ${p.anio}`), h('h2', { className: p.titulo.length > 22 ? 'largo' : '' }, p.titulo), h('p', { className: 'entrada' }, p.entrada),
         h('a', { className: 'boton', href: ir }, p.cartas ? 'Empezar, 3 min' : `Leer, ${minutos(p)} min`))),
     n === 0 && await semana(d),
     n === 0 && await resumenNuevo(d, lista),
