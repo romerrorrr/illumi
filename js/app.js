@@ -60,13 +60,22 @@ async function verAjustes() {
 }
 
 const vacio = () => llave.leer()
-  ? [h('h1', {}, estado.error ? 'Sin ' : 'Un ', h('em', {}, estado.error ? 'conexión' : 'momento')), h('p', { className: 'vacio' }, estado.error ? estado.error.message + ' Prueba con otra red y toca Ajustes.' : 'Estoy bajando el feed de hoy.')]
+  ? [h('h1', {}, estado.error ? 'Sin ' : 'Un ', h('em', {}, estado.error ? 'conexión' : 'momento')), h('p', { className: 'vacio' }, estado.error ? estado.error.message + ' Prueba con otra red y toca el engranaje.' : 'Estoy bajando el feed de hoy.')]
   : [h('h1', {}, 'Conecta ', h('em', {}, 'tu diario')), verLlave()];
 
 /** Mientras se ve la portada, el menú es la barra roja. Después es el piso del taller. */
 function enPortada() {
   const r = $('.principal')?.getBoundingClientRect();
   document.body.classList.toggle('en-portada', !!r && r.bottom > innerHeight / 2 && r.right > innerWidth / 2);
+}
+
+/** En una pantalla baja, el título de la portada se achica hasta que no toca lo de arriba. */
+function caberTitulo() {
+  const s = document.body.style, e = $('.principal .encima'), t = e?.querySelector('h2');
+  s.removeProperty('--talla');
+  if (!t || matchMedia('(orientation:landscape) and (max-height:540px)').matches) return;
+  const techo = $('.barra').getBoundingClientRect().bottom;
+  for (let n = parseFloat(getComputedStyle(t).fontSize); n > 22 && e.getBoundingClientRect().top < techo; n *= .95) s.setProperty('--talla', n.toFixed(1) + 'px');
 }
 
 const valores = n => [...n.querySelectorAll('input,textarea')].map(x => x.value).join('\n');
@@ -108,6 +117,7 @@ async function pintar() {
   if (seccion === 'cuaderno') alAbrir(cambio);
   if (cambio) alMostrar(seccion === 'taller');
   const [y, x] = cambio ? posiciones.get(hash) || [0, 0] : [alto, lado];
+  caberTitulo();
   scrollTo(0, y);
   vista.scrollLeft = x;
   if (cambio && marca && seccion !== 'cuaderno') mostrarSubrayado(marca);
@@ -119,7 +129,8 @@ async function pintar() {
 const posiciones = new Map();
 const alMover = () => { enPortada(); if (ultimoHash === (location.hash.slice(1) || 'feed') && !/^(leer|mesa|taller)/.test(ultimoHash)) posiciones.set(ultimoHash, [scrollY, vista.scrollLeft]); };
 addEventListener('scroll', alMover, { passive: true });
-addEventListener('resize', () => enPortada());
+addEventListener('resize', () => { caberTitulo(); enPortada(); });
+document.fonts.ready.then(caberTitulo);
 // De lado, el feed se recorre hacia la derecha.
 vista.addEventListener('scroll', alMover, { passive: true });
 addEventListener('hashchange', pintar);
@@ -134,7 +145,9 @@ vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(
 
 alCambiar(async que => {
   const n = await pendientes();
-  $('#estado').textContent = estado.andando ? 'Al día…' : estado.error ? 'Sin conexión' : n ? n + ' por subir' : 'Ajustes';
+  // El engranaje está siempre. Solo lleva texto cuando hay algo que decir.
+  const dice = estado.andando ? '' : estado.error ? 'Sin conexión' : n ? n + ' por subir' : '', e = $('#estado');
+  e.textContent = dice; e.title = e.ariaLabel = dice ? 'Ajustes. ' + dice : 'Ajustes';
   if (que === 'datos' || ultimoHash === 'ajustes' || vista.querySelector('.vacio')) repintar();
 });
 

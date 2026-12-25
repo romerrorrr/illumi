@@ -45,7 +45,10 @@ main>.oculto{margin:0}
 body::before{content:"";position:fixed;z-index:5;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--tinta)}
 .barra{display:flex;justify-content:space-between;align-items:center;height:64px}
 .logo{display:flex;align-items:center;gap:9px;font:800 18px/1 var(--titular);text-decoration:none;min-height:44px}
-.estado{text-decoration:none;padding:12px 0}
+.estado{display:inline-flex;align-items:center;gap:8px;min-width:48px;min-height:48px;justify-content:flex-end;color:var(--tinta);font-weight:700;text-decoration:none}
+.estado::after{content:"";width:28px;height:28px;background:currentColor;-webkit-mask:url(../iconos/ajustes.svg) center/contain no-repeat;mask:url(../iconos/ajustes.svg) center/contain no-repeat}
+[data-vista=ajustes] .estado{color:var(--rojo)}
+@media (hover:hover){.estado:hover{color:var(--rojo)}}
 
 /* Piezas */
 .boton{display:inline-flex;align-items:center;font-weight:700;text-decoration:none;min-height:50px;padding:0 24px;border:0;border-radius:0;background:var(--papel);color:var(--tinta);box-shadow:var(--colgada);cursor:pointer}
@@ -128,7 +131,7 @@ figcaption{font-size:14px;line-height:1.4;color:var(--gris);margin-top:8px}
 .principal.sin-imagen{grid-template-rows:1fr auto;gap:18px;min-height:calc(var(--pantalla) - var(--menu) - env(safe-area-inset-top));background:var(--fondo)}
 .principal.sin-imagen .portada{height:auto;min-height:0;background:none}
 .principal.sin-imagen .portada::after{display:none}
-.principal.sin-imagen .cartel{position:static;height:100%;padding-top:calc(min(22.2vw,150px) + 56px);grid-template-rows:minmax(min(58vw,400px),1fr)}
+.principal.sin-imagen .cartel{position:static;height:100%;padding-top:calc(min(22.2vw,150px,16svh) + 56px);grid-template-rows:minmax(min(58vw,400px),1fr)}
 .sin-imagen .leyenda{display:none}
 .principal.sin-imagen .encima{grid-area:2/1;color:var(--letra)}
 .principal.sin-imagen .encima .dato{color:inherit}
@@ -137,13 +140,13 @@ body:has(.principal.c-papel) .barra,body:has(.principal.c-papel) .estado{color:v
 body:has(.principal.c-rojo).en-portada .menu,.en-portada:has(.principal.c-rojo) .menu{background:var(--tinta)}
 .encima{position:relative;align-self:end;display:grid;gap:10px;justify-items:start;padding:0 20px 22px;color:#fff;pointer-events:none}
 .encima .dato{color:#fff}
-.encima h2{font:800 clamp(38px,12.6vw,76px)/.98 var(--titular);text-transform:uppercase;overflow-wrap:anywhere}
+.encima h2{font:800 min(clamp(38px,12.6vw,76px),var(--talla,76px))/.98 var(--titular);text-transform:uppercase;overflow-wrap:anywhere}
 .entrada{font-weight:700;font-size:18px;line-height:1.4}
 .encima .boton{margin-top:4px;background:var(--rojo);color:#fff;box-shadow:none;pointer-events:auto}
 body:has(.principal) .barra{position:absolute;z-index:1;top:env(safe-area-inset-top);left:max(0px,calc(50% - 340px));right:max(0px,calc(50% - 340px));height:auto;display:block;padding:12px 18px;color:#fff}
-body:has(.principal) .logo{font-size:min(22.2vw,150px);letter-spacing:-.05em}
+body:has(.principal) .logo{font-size:min(22.2vw,150px,16svh);letter-spacing:-.05em}
 body:has(.principal) .logo img{display:none}
-body:has(.principal) .estado{display:inline-block;color:#fff}
+body:has(.principal) .estado{color:#fff}
 
 /* El muro del feed */
 .cedula{display:grid;gap:1px;justify-items:start;font-size:15px;line-height:1.45}
@@ -204,7 +207,7 @@ body:has(.principal) .cual,[data-vista=mirar] .cual{display:inline-flex;gap:22px
 .cual a[aria-current]{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
 body:has(.principal) .estado{float:right}
 [data-vista=mirar] .barra{display:block;height:auto;margin-inline:-2px;padding:12px 0 2px}
-[data-vista=mirar] .logo{font-size:min(22.2vw,150px);letter-spacing:-.05em}
+[data-vista=mirar] .logo{font-size:min(22.2vw,150px,16svh);letter-spacing:-.05em}
 [data-vista=mirar] .logo img{display:none}
 [data-vista=mirar] .estado{float:right}
 .para-mirar{display:grid;gap:10px;margin-inline:calc(10px - var(--izq)) calc(10px - var(--der))}
@@ -216,7 +219,7 @@ body:has(.principal) .estado{float:right}
 .tramo .chispa{position:absolute;right:10px;bottom:10px;width:24px;height:20px;background:var(--rojo);filter:drop-shadow(0 0 1px #fff)}
 #mirador{max-width:none;border-color:var(--tinta);background:var(--muro);padding:0;overflow:hidden}
 .rollo{display:flex;height:100%;overflow:auto hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;outline:0;padding-inline:14px}
-.rollo article{flex:0 0 calc(100vw - 28px);scroll-snap-align:center;scroll-snap-stop:always;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:18px;padding:64px 5px calc(16px + env(safe-area-inset-bottom))}
+.rollo article{position:relative;flex:0 0 calc(100vw - 28px);scroll-snap-align:center;scroll-snap-stop:always;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:18px;padding:64px 5px calc(16px + env(safe-area-inset-bottom))}
 .rollo img{width:100%;height:100%;min-height:0;object-fit:contain}
 .rollo .cedula{width:100%;max-width:680px;margin:0 auto;padding:0 10px}
 #mirador .cerrar{right:max(6px,env(safe-area-inset-right))}

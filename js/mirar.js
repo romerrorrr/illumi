@@ -2,6 +2,7 @@
 import { todos, uno, urlDe } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, fechaDia } from './util.js';
+import { festeja, niega } from './fantasma.js';
 
 const hoy = () => new Date().toLocaleDateString('sv');
 const senal = i => 'mirar-' + i.id;
@@ -44,7 +45,7 @@ async function abrir(lista, desde) {
       no.setAttribute('aria-pressed', String(va === 'no'));
       dice.textContent = va === 'si' ? 'Queda en tu Archivo' : va === 'no' ? 'Sale del muro' : '';
     };
-    for (const [b, cual] of [[like, 'si'], [no, 'no']]) b.onclick = async () => { va = va === cual ? null : cual; pintar(); await responder(i, va); };
+    for (const [b, cual] of [[like, 'si'], [no, 'no']]) b.onclick = async () => { va = va === cual ? null : cual; pintar(); if (va) setTimeout(va === 'si' ? festeja : niega, 200); await responder(i, va); };
     pintar();
     return h('article', {}, h('img', { src, alt: completo(i), decoding: 'async' }),
       h('div', { className: 'cedula' }, h('h2', {}, h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, nombre(i))), dato(pie(i)), h('div', { className: 'respuestas' }, like, no, dice)));
