@@ -13,12 +13,14 @@ const completo = i => i.titulo ? `${i.titulo}, ${i.autor}` : i.autor;
 
 /** Los grupos que ya llegaron, del más nuevo al más viejo. */
 export const grupos = async () => (await todos('mirar')).filter(g => g.id <= hoy()).sort((a, b) => b.id.localeCompare(a.id));
-const respuestas = async () => new Map((await todos('senales')).filter(s => s.mirar && !s.borrada).map(s => [s.id, s.reaccion]));
+/** Lo que dijo de cada una: `encanta` o `no`, y `si` en las de antes del 25 de diciembre, cuando el botón era "Me gusta". */
+const respuestas = async () => new Map((await todos('senales')).filter(s => s.mirar && !s.borrada).map(s => [s.id, s]));
+export const guardada = s => s?.reaccion === 'encanta' || s?.reaccion === 'si';
 
-async function responder(i, reaccion) {
+async function responder(i, { reaccion, conocia }) {
   const id = senal(i), antes = await uno('senales', id);
   // Sin respuesta otra vez: se quita, como si no hubiera tocado nada.
-  await anotar('senales', { ...antes, id, borrada: reaccion ? undefined : true, mirar: true, reaccion, titulo: nombre(i), autor: i.autor, rasgos: i.rasgos, cuando: new Date().toISOString() });
+  await anotar('senales', { ...antes, id, borrada: reaccion || conocia ? undefined : true, mirar: true, reaccion, conocia: conocia || undefined, titulo: nombre(i), autor: i.autor, rasgos: i.rasgos, cuando: new Date().toISOString() });
 }
 
 /** Filas que llenan el ancho sin recortar nada. En vertical, lo ancho va solo y lo alto se junta. */
@@ -38,17 +40,19 @@ const mirador = document.querySelector('#mirador');
 async function abrir(lista, desde) {
   const dijo = await respuestas(), rollo = h('div', { className: 'rollo', tabIndex: -1 });
   rollo.append(...lista.map(({ i, src }) => {
-    const like = h('button', { type: 'button', className: 'like' }, h('span', { className: 'chispa', 'aria-hidden': 'true' }), 'Me gusta'), no = h('button', { type: 'button' }, 'No'), dice = h('p', { className: 'dato', role: 'status' });
-    let va = dijo.get(senal(i)) || null;
+    const like = h('button', { type: 'button', className: 'like' }, h('span', { className: 'chispa', 'aria-hidden': 'true' }), 'Me encanta'), no = h('button', { type: 'button' }, 'No tanto'), ya = h('button', { type: 'button', className: 'aparte' }, 'Ya la conocía'), dice = h('p', { className: 'dato', role: 'status' });
+    let { reaccion: va = null, conocia = false } = dijo.get(senal(i)) || {};
     const pintar = () => {
-      like.setAttribute('aria-pressed', String(va === 'si'));
+      like.setAttribute('aria-pressed', String(va === 'encanta'));
       no.setAttribute('aria-pressed', String(va === 'no'));
-      dice.textContent = va === 'si' ? 'Queda en tu Archivo' : va === 'no' ? 'Sale del muro' : '';
+      ya.setAttribute('aria-pressed', String(!!conocia));
+      dice.textContent = [{ encanta: 'Queda en tu Archivo.', si: 'Te gustó. Está en tu Archivo.', no: 'Sale del muro.' }[va], conocia && 'Te busco algo nuevo.'].filter(Boolean).join(' ');
     };
-    for (const [b, cual] of [[like, 'si'], [no, 'no']]) b.onclick = async () => { va = va === cual ? null : cual; pintar(); if (va) setTimeout(va === 'si' ? festeja : niega, 200); await responder(i, va); };
+    for (const [b, cual] of [[like, 'encanta'], [no, 'no']]) b.onclick = async () => { va = va === cual ? null : cual; pintar(); if (va) setTimeout(va === 'no' ? niega : festeja, 200); await responder(i, { reaccion: va, conocia }); };
+    ya.onclick = async () => { conocia = !conocia; pintar(); await responder(i, { reaccion: va, conocia }); };
     pintar();
     return h('article', {}, h('img', { src, alt: completo(i), decoding: 'async' }),
-      h('div', { className: 'cedula' }, h('h2', {}, h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, nombre(i))), dato(pie(i)), h('div', { className: 'respuestas' }, like, no, dice)));
+      h('div', { className: 'cedula' }, h('h2', {}, h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, nombre(i))), dato(pie(i)), h('div', { className: 'respuestas', role: 'group', 'aria-label': '¿Qué te pareció?' }, like, no, ya), dice));
   }));
   const paso = () => rollo.children[1] ? rollo.children[1].offsetLeft - rollo.children[0].offsetLeft : 1;
   const pasar = n => rollo.scrollBy({ left: n * paso(), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
@@ -76,10 +80,10 @@ const sumar = f => f.reduce((s, i) => s + i.ancho / i.alto, 0);
 async function colgar(muro = document.querySelector('.para-mirar')) {
   if (!muro) return;
   const dijo = await respuestas();
-  const gs = (await Promise.all((await grupos()).map(async g => ({ id: g.id, lista: (await Promise.all(g.imagenes.map(async i => ({ i, src: await urlDe('mirar/img/' + i.archivo) })))).filter(x => x.src && dijo.get(senal(x.i)) !== 'no') })))).filter(g => g.lista.length);
+  const gs = (await Promise.all((await grupos()).map(async g => ({ id: g.id, lista: (await Promise.all(g.imagenes.map(async i => ({ i, src: await urlDe('mirar/img/' + i.archivo) })))).filter(x => x.src && dijo.get(senal(x.i))?.reaccion !== 'no') })))).filter(g => g.lista.length);
   const todas = gs.flatMap(g => g.lista), donde = new Map(todas.map((x, n) => [x.i, n]));
   const cuadro = i => {
-    const si = dijo.get(senal(i)) === 'si', n = donde.get(i);
+    const si = guardada(dijo.get(senal(i))), n = donde.get(i);
     return h('button', { type: 'button', style: `flex:${(i.ancho / i.alto).toFixed(4)} 1 0;aspect-ratio:${i.ancho}/${i.alto}`, 'aria-label': `${completo(i)}${si ? '. Te gusta' : ''}`, onclick: () => abrir(todas, n) },
       h('img', { src: todas[n].src, alt: '', loading: 'lazy', decoding: 'async' }), si && h('span', { className: 'chispa', 'aria-hidden': 'true' }));
   };

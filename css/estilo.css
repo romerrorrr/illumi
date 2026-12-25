@@ -226,6 +226,9 @@ body:has(.principal) .estado{float:right}
 .rollo .respuestas{gap:0 28px;margin-top:6px}
 .rollo .respuestas button:not(.like){min-height:48px;padding:0 6px;font-weight:700;background:none;border:0;cursor:pointer}
 .rollo .respuestas [aria-pressed=true]{color:var(--rojo)}
+.rollo .respuestas .aparte[aria-pressed=false]{color:var(--gris)}
+@media (max-width:480px){.rollo .respuestas{width:100%;justify-content:space-between;gap:0 4px}.rollo .respuestas button{font-size:15px}.rollo .respuestas button:not(.like){padding:0 4px}}
+.rollo .cedula>.dato:last-child{min-height:1.4em}
 .pasa{display:none}
 @media (hover:hover) and (pointer:fine){.pasa{display:block;position:absolute;top:50%;translate:0 -50%;width:56px;height:56px;padding:0;border:0;background:var(--papel);box-shadow:var(--colgada);font-size:22px;cursor:pointer}.antes-de{left:20px}.sigue{right:20px}}
 @media (min-width:900px) and (min-height:541px){[data-vista=mirar]{max-width:1080px}.para-mirar,.tramo{gap:14px}}

@@ -117,7 +117,7 @@ async function bajarArchivos(arbol) {
   const mesas = await todos('mesas'), mios = [...await todos('darumas'), ...await todos('muro')].filter(x => !x.borrada);
   const ojo = (await todos('ojo')).flatMap(o => o.imagenes.map(i => 'ojo/img/' + i.archivo));
   // Del muro para mirar bajan los últimos grupos y todo lo que gustó.
-  const gusta = new Set((await todos('senales')).filter(s => s.mirar && s.reaccion === 'si').map(s => s.id));
+  const gusta = new Set((await todos('senales')).filter(s => s.mirar && (s.reaccion === 'encanta' || s.reaccion === 'si')).map(s => s.id));
   const mirar = (await todos('mirar')).sort((a, b) => b.id.localeCompare(a.id)).flatMap((g, n) => g.imagenes.filter(i => n < GRUPOS || gusta.has('mirar-' + i.id)).map(i => 'mirar/img/' + i.archivo));
   for (const ruta of [...dias.slice(0, 1).flatMap(rutasDe), ...mirar, ...dias.slice(1).flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;

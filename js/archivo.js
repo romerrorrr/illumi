@@ -4,7 +4,7 @@ import { todos, uno, urlDe } from './almacen.js';
 import { h, dato, sinTildes, fechaDia } from './util.js';
 import { dias, ver } from './feed.js';
 import { foto } from './marcas.js';
-import { nombre, pie } from './mirar.js';
+import { guardada, nombre, pie } from './mirar.js';
 import { verLlego } from './llego.js';
 import { hechos, verDaruma } from './darumas.js';
 import { subrayados, respuestas, tarjetaRespuesta, PARA, irA, cita } from './subrayar.js';
@@ -34,7 +34,7 @@ export async function piezas() {
     return { que: 'gusto', de: g.id, cuando: g.cuando, ruta: 'feed/img/' + r.imagen.archivo, alt: r.imagen.pie, titulo: g.titulo, texto: g.porque, abrir: () => { location.hash = ir; } };
   });
   const mirar = new Map((await todos('mirar')).flatMap(g => g.imagenes.map(i => ['mirar-' + i.id, i])));
-  for (const s of (await todos('senales')).filter(x => x.mirar && x.reaccion === 'si' && mirar.has(x.id))) { const i = mirar.get(s.id); lista.push({ que: 'gusto', de: s.id, cuando: s.cuando, ruta: 'mirar/img/' + i.archivo, alt: `${nombre(i)}. ${pie(i)}`, titulo: nombre(i) }); }
+  for (const s of (await todos('senales')).filter(x => x.mirar && guardada(x) && mirar.has(x.id))) { const i = mirar.get(s.id); lista.push({ que: 'gusto', de: s.id, cuando: s.cuando, ruta: 'mirar/img/' + i.archivo, alt: `${nombre(i)}. ${pie(i)}`, titulo: nombre(i) }); }
   for (const s of (await subrayados()).filter(x => x.imagen)) lista.push({ que: 'subrayado', de: s.ref.id, para: s.para, cuando: s.creada, ruta: 'feed/img/' + s.imagen, alt: s.texto, titulo: s.ref.titulo, texto: s.porque, abrir: () => { location.hash = irA(s); } });
   for (const n of (await todos('notas')).filter(x => !x.borrada)) {
     const base = { que: 'nota', de: n.ref?.id, cuando: n.creada, alt: n.texto || 'De tu cuaderno', texto: n.texto };
