@@ -5,7 +5,10 @@ import { h, dato, fechaDia } from './util.js';
 
 const hoy = () => new Date().toLocaleDateString('sv');
 const senal = i => 'mirar-' + i.id;
-const medio = i => dato(`${i.autor}, ${i.anio}. ${i.medio}`);
+/** Sin título conocido, el nombre es el de quien la hizo. */
+export const nombre = i => i.titulo || i.autor;
+export const pie = i => `${[i.titulo && i.autor, i.anio].filter(Boolean).join(', ')}${i.titulo || i.anio ? '. ' : ''}${i.medio}`;
+const completo = i => i.titulo ? `${i.titulo}, ${i.autor}` : i.autor;
 
 /** Los grupos que ya llegaron, del más nuevo al más viejo. */
 export const grupos = async () => (await todos('mirar')).filter(g => g.id <= hoy()).sort((a, b) => b.id.localeCompare(a.id));
@@ -14,7 +17,7 @@ const respuestas = async () => new Map((await todos('senales')).filter(s => s.mi
 async function responder(i, reaccion) {
   const id = senal(i), antes = await uno('senales', id);
   // Sin respuesta otra vez: se quita, como si no hubiera tocado nada.
-  await anotar('senales', { ...antes, id, borrada: reaccion ? undefined : true, mirar: true, reaccion, titulo: i.titulo, autor: i.autor, rasgos: i.rasgos, cuando: new Date().toISOString() });
+  await anotar('senales', { ...antes, id, borrada: reaccion ? undefined : true, mirar: true, reaccion, titulo: nombre(i), autor: i.autor, rasgos: i.rasgos, cuando: new Date().toISOString() });
 }
 
 /** Filas que llenan el ancho sin recortar nada. En vertical, lo ancho va solo y lo alto se junta. */
@@ -43,8 +46,8 @@ async function abrir(lista, desde) {
     };
     for (const [b, cual] of [[like, 'si'], [no, 'no']]) b.onclick = async () => { va = va === cual ? null : cual; pintar(); await responder(i, va); };
     pintar();
-    return h('article', {}, h('img', { src, alt: `${i.titulo}, ${i.autor}`, decoding: 'async' }),
-      h('div', { className: 'cedula' }, h('h2', {}, h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, i.titulo)), medio(i), h('div', { className: 'respuestas' }, like, no, dice)));
+    return h('article', {}, h('img', { src, alt: completo(i), decoding: 'async' }),
+      h('div', { className: 'cedula' }, h('h2', {}, h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, nombre(i))), dato(pie(i)), h('div', { className: 'respuestas' }, like, no, dice)));
   }));
   const paso = () => rollo.children[1] ? rollo.children[1].offsetLeft - rollo.children[0].offsetLeft : 1;
   const pasar = n => rollo.scrollBy({ left: n * paso(), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
@@ -76,7 +79,7 @@ async function colgar(muro = document.querySelector('.para-mirar')) {
   const todas = gs.flatMap(g => g.lista), donde = new Map(todas.map((x, n) => [x.i, n]));
   const cuadro = i => {
     const si = dijo.get(senal(i)) === 'si', n = donde.get(i);
-    return h('button', { type: 'button', style: `flex:${(i.ancho / i.alto).toFixed(4)} 1 0;aspect-ratio:${i.ancho}/${i.alto}`, 'aria-label': `${i.titulo}, ${i.autor}${si ? '. Te gusta' : ''}`, onclick: () => abrir(todas, n) },
+    return h('button', { type: 'button', style: `flex:${(i.ancho / i.alto).toFixed(4)} 1 0;aspect-ratio:${i.ancho}/${i.alto}`, 'aria-label': `${completo(i)}${si ? '. Te gusta' : ''}`, onclick: () => abrir(todas, n) },
       h('img', { src: todas[n].src, alt: '', loading: 'lazy', decoding: 'async' }), si && h('span', { className: 'chispa', 'aria-hidden': 'true' }));
   };
   // Una fila que no alcanza a llenar el ancho no se estira: queda del tamaño de las demás.
