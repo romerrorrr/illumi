@@ -196,6 +196,37 @@ details p{padding-bottom:12px}
 .repaso strong{font-size:22px;line-height:1.25}
 .repaso span{text-decoration:underline;text-underline-offset:4px;padding:10px 0}
 
+/* Los dos feeds: aprender y mirar */
+.cual{display:none}
+body:has(.principal) .cual,[data-vista=mirar] .cual{display:inline-flex;gap:22px}
+.cual{margin-left:2px}
+.cual a{padding:12px 0;font-weight:700;text-decoration:none}
+.cual a[aria-current]{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
+body:has(.principal) .estado{float:right}
+[data-vista=mirar] .barra{display:block;height:auto;margin-inline:-2px;padding:12px 0 2px}
+[data-vista=mirar] .logo{font-size:min(22.2vw,150px);letter-spacing:-.05em}
+[data-vista=mirar] .logo img{display:none}
+[data-vista=mirar] .estado{float:right}
+.para-mirar{display:grid;gap:10px;margin-inline:calc(10px - var(--izq)) calc(10px - var(--der))}
+.para-mirar h2{padding:0 10px;font-weight:400}
+.tramo+h2{margin-top:34px}
+.tramo{display:flex;gap:10px;align-items:flex-start}
+.tramo button{position:relative;min-width:0;padding:0;border:0;background:#d9d7d2;box-shadow:var(--colgada);cursor:zoom-in}
+.tramo img{display:block;width:100%;height:100%;object-fit:cover}
+.tramo .chispa{position:absolute;right:10px;bottom:10px;width:24px;height:20px;background:var(--rojo);filter:drop-shadow(0 0 1px #fff)}
+#mirador{max-width:none;border-color:var(--tinta);background:var(--muro);padding:0;overflow:hidden}
+.rollo{display:flex;height:100%;overflow:auto hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;outline:0;padding-inline:14px}
+.rollo article{flex:0 0 calc(100vw - 28px);scroll-snap-align:center;scroll-snap-stop:always;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:18px;padding:64px 5px calc(16px + env(safe-area-inset-bottom))}
+.rollo img{width:100%;height:100%;min-height:0;object-fit:contain}
+.rollo .cedula{width:100%;max-width:680px;margin:0 auto;padding:0 10px}
+#mirador .cerrar{right:max(6px,env(safe-area-inset-right))}
+.rollo .respuestas{gap:0 28px;margin-top:6px}
+.rollo .respuestas button:not(.like){min-height:48px;padding:0 6px;font-weight:700;background:none;border:0;cursor:pointer}
+.rollo .respuestas [aria-pressed=true]{color:var(--rojo)}
+.pasa{display:none}
+@media (hover:hover) and (pointer:fine){.pasa{display:block;position:absolute;top:50%;translate:0 -50%;width:56px;height:56px;padding:0;border:0;background:var(--papel);box-shadow:var(--colgada);font-size:22px;cursor:pointer}.antes-de{left:20px}.sigue{right:20px}}
+@media (min-width:900px) and (min-height:541px){[data-vista=mirar]{max-width:1080px}.para-mirar,.tramo{gap:14px}}
+
 /* Las 30 imágenes */
 .invita{margin-top:88px}
 .trio{display:grid;grid-template-columns:5fr 3fr 4fr;gap:10px;align-items:end;margin-right:calc(-1*var(--der))}
@@ -548,6 +579,16 @@ dialog .nota,dialog label{color:var(--gris)}
   .subrayando #vista,.subrayando .cartas{padding-bottom:170px}
   .subrayando[data-vista=feed] #vista{padding-bottom:0}
   [data-vista=hacer] .reto{padding-top:0;height:auto}
+  .barra .cual{margin:0 auto 0 14px}
+  .cual a{font-size:14px}
+  .cual a[aria-current],[data-vista=mirar] .logo{display:none}
+  .en-portada .cual{color:#fff}
+  [data-vista=mirar] .barra{display:flex;margin:0;padding:0 0 calc(env(safe-area-inset-bottom)*.6)}
+  [data-vista=mirar] .barra .cual{margin-left:0}
+  .para-mirar{padding-top:14px}
+  .rollo{padding:0}
+  .rollo article{flex-basis:100vw;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(200px,28vw);gap:24px;padding:0 var(--der) 0 0}
+  .rollo .cedula{align-self:end;padding:0 0 18px}
   .ojo{grid-template-columns:minmax(0,1fr) 260px;column-gap:28px;align-content:start}
   .ojo>.separada{grid-column:1/3}
   .ojo .cuadro:nth-child(n){grid-row:2/8;height:calc(var(--alto) - 90px);min-height:0}
