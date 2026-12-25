@@ -32,6 +32,8 @@ export async function piezas() {
     const { r, ir } = refs.get(g.id);
     return { que: 'gusto', de: g.id, cuando: g.cuando, ruta: 'feed/img/' + r.imagen.archivo, alt: r.imagen.pie, titulo: g.titulo, texto: g.porque, abrir: () => { location.hash = ir; } };
   });
+  const mirar = new Map((await todos('mirar')).flatMap(g => g.imagenes.map(i => ['mirar-' + i.id, i])));
+  for (const s of (await todos('senales')).filter(x => x.mirar && x.reaccion === 'si' && mirar.has(x.id))) { const i = mirar.get(s.id); lista.push({ que: 'gusto', de: s.id, cuando: s.cuando, ruta: 'mirar/img/' + i.archivo, alt: `${i.titulo}. ${i.autor}, ${i.anio}`, titulo: i.titulo }); }
   for (const s of (await subrayados()).filter(x => x.imagen)) lista.push({ que: 'subrayado', de: s.ref.id, para: s.para, cuando: s.creada, ruta: 'feed/img/' + s.imagen, alt: s.texto, titulo: s.ref.titulo, texto: s.porque, abrir: () => { location.hash = irA(s); } });
   for (const n of (await todos('notas')).filter(x => !x.borrada)) {
     const base = { que: 'nota', de: n.ref?.id, cuando: n.creada, alt: n.texto || 'De tu cuaderno', texto: n.texto };

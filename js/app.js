@@ -8,6 +8,7 @@ import { verHacer } from './hacer.js';
 import { cargar, mostrarSubrayado } from './subrayar.js';
 import { verCartas } from './cartas.js';
 import { verOjo } from './ojo.js';
+import { verMirar, grupos } from './mirar.js';
 import { verRuta } from './ruta.js';
 import { verTaller, alMostrar } from './estudio.js';
 import { verMesa, soltarMesa } from './mesa.js';
@@ -83,7 +84,7 @@ async function pintar() {
   const [ruta, marca] = hash.split('~'), [seccion, dato] = ruta.split('/');
   await cargar();
   const nodos = await ({
-    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ayuda: verAyuda, ojo: verOjo, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
+    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ayuda: verAyuda, ojo: verOjo, mirar: verMirar, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
@@ -99,9 +100,11 @@ async function pintar() {
   document.body.dataset.vista = seccion;
   pagina(seccion);
   for (const a of document.querySelectorAll('[data-seccion]')) {
-    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', ruta: 'feed', indice: 'taller', cuaderno: 'taller', mesa: 'taller', hacer: 'taller' }[seccion] || seccion);
+    const aqui = a.dataset.seccion === ({ ver: 'feed', leer: 'feed', ojo: 'feed', mirar: 'feed', ruta: 'feed', indice: 'taller', cuaderno: 'taller', mesa: 'taller', hacer: 'taller' }[seccion] || seccion);
     aqui ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   }
+  $('.cual').hidden = !(await grupos()).length;
+  for (const a of document.querySelectorAll('.cual a')) a.hash === '#' + (seccion === 'mirar' ? 'mirar' : 'feed') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (seccion === 'cuaderno') alAbrir(cambio);
   if (cambio) alMostrar(seccion === 'taller');
   const [y, x] = cambio ? posiciones.get(hash) || [0, 0] : [alto, lado];
@@ -125,7 +128,7 @@ const escribiendo = () => vista.contains(document.activeElement) && /^(TEXTAREA|
 let espera, falta = false;
 const repintar = () => {
   // Las tarjetas no se vuelven a pintar mientras alguien las recorre.
-  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas') || ultimoHash?.startsWith('leer/') && vista.querySelector('.lectura') || ultimoHash === 'ojo' && vista.querySelector('.ojo') || ultimoHash?.startsWith('mesa/') && vista.querySelector('.mesa')) return;
+  if (ultimoHash?.startsWith('ver/') && vista.querySelector('.cartas') || ultimoHash?.startsWith('leer/') && vista.querySelector('.lectura') || ultimoHash === 'ojo' && vista.querySelector('.ojo') || $('#mirador').open || ultimoHash?.startsWith('mesa/') && vista.querySelector('.mesa')) return;
   clearTimeout(espera); espera = setTimeout(() => { if (Date.now() < dedo) return repintar(); if (escribiendo()) falta = true; else { falta = false; pintar(); } }, 150); };
 vista.addEventListener('focusout', () => setTimeout(() => { if (falta) repintar(); }, 300));
 

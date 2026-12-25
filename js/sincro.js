@@ -109,13 +109,17 @@ async function usarReserva(arbol) {
   await bajarDias(arbol);
 }
 
+const GRUPOS = 24;
 async function bajarArchivos(arbol) {
   const tengo = new Set(await claves('archivos'));
   const dias = (await todos('dias')).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const notas = (await todos('notas')).filter(n => !n.borrada);
   const mesas = await todos('mesas'), mios = [...await todos('darumas'), ...await todos('muro')].filter(x => !x.borrada);
   const ojo = (await todos('ojo')).flatMap(o => o.imagenes.map(i => 'ojo/img/' + i.archivo));
-  for (const ruta of [...dias.flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
+  // Del muro para mirar bajan los últimos grupos y todo lo que gustó.
+  const gusta = new Set((await todos('senales')).filter(s => s.mirar && s.reaccion === 'si').map(s => s.id));
+  const mirar = (await todos('mirar')).sort((a, b) => b.id.localeCompare(a.id)).flatMap((g, n) => g.imagenes.filter(i => n < GRUPOS || gusta.has('mirar-' + i.id)).map(i => 'mirar/img/' + i.archivo));
+  for (const ruta of [...dias.slice(0, 1).flatMap(rutasDe), ...mirar, ...dias.slice(1).flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;
     await poner('archivos', { ruta, tipo: tipoDe(ruta), datos: await bajar(arbol.get(ruta)), subido: true });
     contar('datos');
@@ -142,7 +146,7 @@ export async function sincronizar() {
       for (const t of Object.keys(MIAS)) { const f = await subir(t); falla ??= f; }
       const arbol = await listar();
       await bajarDias(arbol);
-      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual', 'semanas']) await bajarTabla(t, arbol);
+      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual', 'semanas', 'mirar']) await bajarTabla(t, arbol);
       await usarReserva(arbol);
       contar('datos');
       await bajarArchivos(arbol);
