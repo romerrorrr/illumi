@@ -1,16 +1,16 @@
 // El Archivo: todo lo que rom guardó, con su fuente. Se ordena solo, de lo más nuevo a lo más viejo.
 import { cartelito } from './cartel.js';
 import { todos, uno, urlDe } from './almacen.js';
-import { h, dato, sinTildes, fechaDia } from './util.js';
+import { h, dato, sinTildes, fechaDia, medir } from './util.js';
 import { dias, ver } from './feed.js';
 import { foto } from './marcas.js';
 import { guardada, nombre, pie } from './mirar.js';
 import { verLlego } from './llego.js';
+import { destacado } from './yo.js';
 import { hechos, verDaruma } from './darumas.js';
 import { subrayados, respuestas, tarjetaRespuesta, PARA, irA, cita } from './subrayar.js';
 
 const formas = new Map();
-const medir = src => formas.has(src) ? formas.get(src) : new Promise(si => { const i = new Image(); i.onload = () => { formas.set(src, i.naturalHeight / i.naturalWidth); si(formas.get(src)); }; i.onerror = () => si(null); i.src = src; });
 const medirVideo = src => formas.has(src) ? formas.get(src) : new Promise(si => {
   const v = document.createElement('video'), dar = f => { formas.set(src, f); si(f); };
   v.muted = true; v.preload = 'metadata';
@@ -57,11 +57,16 @@ async function fichas(lista) {
   return m;
 }
 
-const TIPOS = { llego: 'Todo lo que llegó', gusto: 'Me gusta', subrayado: 'Subrayado', pregunta: 'Preguntas', nota: 'Del cuaderno', hecho: 'Lo que hice', proyecto: 'Proyectos' };
-const busca = { texto: '', que: '', para: '' };
+// Siempre los mismos cinco, en el mismo orden. Lo que tiene partes las muestra debajo, en una línea.
+const GRUPOS = { '': 'Todo', gusto: 'Me gusta', subrayado: 'Subrayado', mio: 'Mío', llego: 'Historial' };
+const PARTES = { subrayado: { subrayado: 'Todo', pregunta: 'Preguntas' }, mio: { mio: 'Todo', nota: 'Cuaderno', hecho: 'Lo que hice', proyecto: 'Proyectos' } };
+const NADA = { gusto: 'Aquí queda lo que te gusta, de los dos feeds.', subrayado: 'Toca una frase de una tarjeta o de una historia y queda aquí.', mio: 'Aquí queda lo que anotas y lo que haces en el Taller.' };
+const grupoDe = que => Object.keys(PARTES).find(g => que in PARTES[g]) || que;
+const busca = { texto: '', que: '' };
 
 export async function verArchivo(dato_) {
-  if (TIPOS[dato_]) busca.que = dato_;
+  // Solo al llegar de otra pantalla: si no, al bajar algo nuevo se perdería lo que escogió aquí.
+  if (dato_ && grupoDe(dato_) in GRUPOS && document.body.dataset.vista !== 'pared') busca.que = dato_;
   const lista = await dias(), resp = respuestas(lista), claves = await fichas(lista), subs = (await subrayados()).filter(s => !s.pasos);
   const imagenes = await piezas(), conImagen = new Set(imagenes.filter(x => x.que === 'nota').map(x => x.cuando));
   const mios = await hechos(), proyectos = (await todos('mesas')).filter(m => !m.borrada && (m.guardada || m.terminado));
@@ -80,8 +85,8 @@ export async function verArchivo(dato_) {
   const llego = await verLlego(lista, claves);
   if (!todo.length && !lista.length) return [h('h1', {}, 'Archivo'), h('p', { className: 'vacio' }, 'Está vacío. Aquí queda todo lo que te guste, lo que subrayes y lo que anotes, siempre con su fuente.')];
 
-  const muro = h('div', { className: 'muro-archivo' }), chips = h('div', { className: 'chips' }), paras = h('div', { className: 'chips' });
-  const chip = (k, valor, texto) => h('button', { type: 'button', 'aria-pressed': String(busca[k] === valor), onclick: () => { busca[k] = busca[k] === valor ? '' : valor; if (k === 'que') busca.para = ''; filtrar(); } }, texto);
+  const muro = h('div', { className: 'muro-archivo' }), tira = h('div', { className: 'tira-taller', role: 'group', 'aria-label': 'Qué ver' }), partes = h('div', { className: 'partes', role: 'group', 'aria-label': 'Qué parte' });
+  const boton = (que, texto, puesto) => h('button', { type: 'button', 'aria-pressed': String(puesto), onclick: () => { busca.que = que; filtrar(); } }, texto);
   const pieza = x => h('button', { type: 'button', className: `pieza ${x.src ? 'imagen' : x.frase ? 'frase-sub' : 'escrito'} ${x.tipo || ''}`, onclick: x.abrir },
     x.src && (x.tipo === 'video' ? cuadro(x) : foto(x.src, x.alt, x.marcas)), x.frase && h('span', { className: 'cita' }, h('mark', {}, x.frase.length > 220 ? x.frase.slice(0, 220) + '…' : x.frase)), x.cartel ? cartelito(x.cartel) : x.escrito && h('span', { className: 'cita' }, x.escrito.length > 220 ? x.escrito.slice(0, 220) + '…' : x.escrito),
     x.titulo && h('span', { className: 'dato' }, x.titulo), x.texto && h('span', { className: 'apunte' }, x.texto));
@@ -89,10 +94,11 @@ export async function verArchivo(dato_) {
 
   function filtrar() {
     const q = sinTildes(busca.texto.trim()).split(/\s+/).filter(Boolean), cabe = (...t) => { const s = sinTildes(t.filter(Boolean).join(' ')); return q.every(p => s.includes(p)); };
-    const hay = k => k === 'llego' ? lista.length > 0 : k === 'pregunta' ? subs.some(pide) : todo.some(x => x.que === k);
-    chips.replaceChildren(...Object.entries(TIPOS).filter(([k]) => hay(k) || busca.que === k).map(([k, t]) => chip('que', k, t)));
-    paras.replaceChildren(...(busca.que === 'subrayado' ? Object.entries(PARA).filter(([k]) => todo.some(x => x.para?.includes(k))).map(([k, t]) => chip('para', k, t)) : []));
-    paras.hidden = !paras.childElementCount;
+    const grupo = grupoDe(busca.que), hay = k => k === 'pregunta' ? subs.some(pide) : k in GRUPOS || todo.some(x => x.que === k);
+    tira.replaceChildren(...Object.entries(GRUPOS).map(([k, t]) => boton(k, t, k === grupo)));
+    const caben = Object.entries(PARTES[grupo] || {}).filter(([k]) => hay(k) || busca.que === k);
+    partes.replaceChildren(...caben.map(([k, t]) => boton(k, t, k === busca.que)));
+    partes.hidden = caben.length < 2;
     if (busca.que === 'llego') { muro.className = 'llego'; muro.replaceChildren(...llego(cabe, q.length > 0)); return; }
     if (busca.que === 'pregunta') {
       const ps = subs.filter(s => pide(s) && cabe(s.texto, s.porque, claves.get(s.ref.id), resp.get(s.id)?.titulo, resp.get(s.id)?.texto)).reverse();
@@ -104,17 +110,17 @@ export async function verArchivo(dato_) {
       }) : [h('p', { className: 'vacio' }, q.length ? 'Nada con esas palabras.' : 'Todavía no hay preguntas. Subraya algo y escoge “Quiero saber más”.')]));
       return;
     }
-    const ven = todo.filter(x => (!busca.que || x.que === busca.que) && (!busca.para || x.para?.includes(busca.para)) && cabe(x.titulo, x.texto, x.frase, x.escrito, x.alt, claves.get(x.de), ...(x.para || []).map(p => PARA[p])));
+    const ven = todo.filter(x => (!busca.que || x.que === busca.que || busca.que === 'mio' && x.que in PARTES.mio) && cabe(x.titulo, x.texto, x.frase, x.escrito, x.alt, claves.get(x.de), ...(x.para || []).map(p => PARA[p])));
     // Cada cosa cae en la columna más corta. De lado caben más.
     const n = innerWidth > innerHeight && innerWidth > 640 ? 4 : 2, cols = Array.from({ length: n }, () => h('div')), fondo = cols.map((_, i) => i % 2 * .3);
     for (const x of ven) { const i = fondo.indexOf(Math.min(...fondo)); cols[i].append(pieza(x)); fondo[i] += alto(x); }
     muro.className = 'muro-archivo';
-    muro.replaceChildren(...(ven.length ? cols : [h('p', { className: 'vacio' }, 'Nada con esas palabras.')]));
+    muro.replaceChildren(...(ven.length ? cols : [h('p', { className: 'vacio' }, !q.length && NADA[grupo] || 'Nada con esas palabras.')]));
   }
   girar = filtrar;
   filtrar();
-  return [h('h1', { className: 'oculto' }, 'Archivo'),
-    h('input', { type: 'search', className: 'buscar', value: busca.texto, placeholder: 'Una palabra, un artista, una ruta', 'aria-label': 'Buscar en tu archivo', oninput: e => { busca.texto = e.target.value; filtrar(); } }), chips, paras, muro];
+  return [h('h1', { className: 'oculto' }, 'Archivo'), await destacado(),
+    h('input', { type: 'search', className: 'buscar', value: busca.texto, placeholder: 'Una palabra, un artista, una ruta', 'aria-label': 'Buscar en tu archivo', oninput: e => { busca.texto = e.target.value; filtrar(); } }), tira, partes, muro];
 }
 let girar = null, reloj;
 addEventListener('resize', () => { clearTimeout(reloj); reloj = setTimeout(() => { if (document.querySelector('.muro-archivo')) girar?.(); }, 200); });

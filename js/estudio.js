@@ -4,6 +4,7 @@ import { mesas, escogerMesa, nuevoProyecto, ojosDaruma, pintarDaruma, leerMesa, 
 import { hechos, marcarHecho, verDaruma, recien } from './darumas.js';
 import { misAfiches, panelAfiche } from './muro.js';
 import { panel, pedirTexto } from './panel.js';
+import { abrirHoja } from './hoja.js';
 
 let cuarto = null, cargando = null, sin3D = false, cerca = null, pregunta;
 const carga = h('p', { className: 'carga', role: 'status' }, 'Abriendo el taller…');
@@ -77,6 +78,12 @@ function abrirCuarto() {
     c.lienzo.addEventListener('webglcontextlost', e => { e.preventDefault(); caer('El cuarto en 3D se cerró. Aquí está todo en una lista.'); });
   }).catch(e => { console.warn(e); caer(navigator.onLine ? 'No se pudo abrir el cuarto en 3D. Aquí está todo en una lista.' : 'Sin conexión no pude bajar el cuarto. Aquí está todo en una lista.'); });
 }
+/** Una sola puerta: una idea va al cuaderno y algo hecho se vuelve un daruma. */
+function anotarAlgo() {
+  const p = panel('¿Qué quieres anotar?');
+  const opcion = (texto, queda, abrir) => h('button', { type: 'button', className: 'opcion', onclick: () => { p.cerrar(); abrir(); } }, texto, h('span', { className: 'dato' }, queda));
+  p.llenar(h('div', { className: 'opciones-mesa' }, opcion('Una idea', 'Queda en tu cuaderno', () => abrirHoja()), opcion('Algo que hice', 'Se vuelve un daruma', () => marcarHecho())));
+}
 function caer(texto) { sin3D = true; cuarto = null; cerca = null; frente.hidden = true; pie.hidden = false; avisar(texto); poner(); }
 
 let turno = 0;
@@ -94,7 +101,7 @@ async function poner() {
   }
   const vio = localStorage.getItem('illumi.taller.pista');
   pie.replaceChildren(...[!sin3D && !vio && pista, acomodar,
-    tira(h('a', { href: '#hacer' }, 'Por hacer'), h('a', { href: '#cuaderno' }, 'Cuaderno'), lista.length ? boton('Proyectos', () => escogerMesa(soltar)) : boton('Proyecto', nuevoProyecto), boton('Hice algo', () => marcarHecho(), 'rojo'))].filter(Boolean));
+    tira(h('a', { href: '#hacer' }, 'Por hacer'), h('a', { href: '#cuaderno' }, 'Cuaderno'), lista.length ? boton('Proyectos', () => escogerMesa(soltar)) : boton('Proyecto', nuevoProyecto), boton('Anotar', anotarAlgo, 'rojo'))].filter(Boolean));
 }
 caja.addEventListener('pointerup', () => { if (cuarto) { localStorage.setItem('illumi.taller.pista', '1'); setTimeout(() => pista.remove(), 4000); } }, { once: true });
 

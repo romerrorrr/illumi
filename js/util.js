@@ -26,6 +26,10 @@ export const fechaDia = f => dia.format(new Date(f + 'T12:00')).replace(/[.,]/g,
 export const fechaNota = iso => dia.format(new Date(iso)).replace(/[.,]/g, '') + ', ' +
   new Date(iso).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false });
 
+const formas = new Map();
+/** Cuánto mide de alto una imagen por cada unidad de ancho. Null si no se pudo abrir. */
+export const medir = src => formas.has(src) ? formas.get(src) : new Promise(si => { const i = new Image(); i.onload = () => { formas.set(src, i.naturalHeight / i.naturalWidth); si(formas.get(src)); }; i.onerror = () => si(null); i.src = src; });
+
 let reloj;
 export function avisar(texto, accion) {
   const a = document.querySelector('#aviso');
