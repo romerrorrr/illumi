@@ -1,4 +1,4 @@
-// El fin de semana no trae lecturas: el sábado es para la mesa y el domingo para contar cómo fue.
+// El fin de semana también hay feed; la mesa y la reflexión son opcionales.
 import { uno, todos } from './almacen.js';
 import { anotar } from './sincro.js';
 import { h, dato, escribible } from './util.js';
@@ -10,7 +10,7 @@ const PREGUNTAS = [['sirvio', '¿Qué te sirvió esta semana?'], ['hiciste', '¿
 
 async function sabado() {
   const lista = await mesas(), m = lista.find(x => x.id === ultima.leer()) || lista[0], n = await cuantoHacer();
-  return h('section', { className: 'dia-libre' }, h('h2', {}, 'Sábado libre'), h('p', {}, 'Hoy no hay lecturas nuevas. Si quieres, sigue con algo tuyo.'),
+  return h('section', { className: 'dia-libre' }, h('h2', {}, 'Tu Taller'), h('p', {}, 'Si te apetece, sigue con algo tuyo.'),
     h('div', { className: 'fila' }, m && h('a', { className: 'boton', href: '#mesa/' + m.id }, 'Abrir ' + m.nombre), n > 0 && h('a', { className: 'lineal', href: '#hacer' }, 'Por hacer')));
 }
 
@@ -26,9 +26,8 @@ async function domingo() {
 /** Lo que cambia arriba del feed según el día. */
 export async function semana(d) {
   const que = new Date().getDay();
-  if (d.fecha < hoy() && que === 6) return sabado();
-  if (d.fecha < hoy() && que === 0) return domingo();
-  // La respuesta a lo que contó el domingo.
-  if (d.domingo && (await todos('domingos')).length) return h('section', { className: 'papel respuesta-tuya' }, dato('Lo que me contaste el domingo'), ...d.domingo.split('\n').filter(Boolean).map(t => h('p', {}, t)));
-  return null;
+  // La respuesta a lo que contó el domingo puede convivir con la reflexión actual.
+  const respuesta = d.domingo && (await todos('domingos')).length ? h('section', { className: 'papel respuesta-tuya' }, dato('Lo que me contaste el domingo'), ...d.domingo.split('\n').filter(Boolean).map(t => h('p', {}, t))) : null;
+  const especial = que === 6 ? await sabado() : que === 0 ? await domingo() : null;
+  return respuesta && especial ? h('div', {}, respuesta, especial) : respuesta || especial;
 }

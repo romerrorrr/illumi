@@ -91,10 +91,10 @@ async function bajarDias(arbol) {
 }
 
 const DESDE_LAS = 8;
-/** Si un día entre semana amanece sin feed, se publica el primero de la reserva. Devuelve si usó uno. */
+/** Si un día amanece sin feed, se publica el primero de la reserva. Devuelve si usó uno. */
 async function usarReserva(arbol) {
   const ahora = new Date(), hoy = ahora.toLocaleDateString('sv'), ruta = `feed/${hoy}.json`;
-  if ([0, 6].includes(ahora.getDay()) || ahora.getHours() < DESDE_LAS || arbol.has(ruta)) return;
+  if (ahora.getHours() < DESDE_LAS || arbol.has(ruta)) return;
   const guardado = [...arbol].filter(([r]) => /^feed\/reserva\/[^/]+\.json$/.test(r)).sort()[0];
   if (!guardado) return;
   const { ruta: paso, ...d } = await bajarJson(guardado[1]);
