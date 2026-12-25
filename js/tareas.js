@@ -16,7 +16,7 @@ const SIEMPRE = [
   { titulo: 'Dibuja de memoria una imagen de hoy', pasos: ['Dos minutos, sin borrar.', 'Tómale una foto.'] },
 ];
 
-/** La tarea de hoy, o nada si es fin de semana o el día no ha llegado. */
+/** La tarea de hoy, o nada si el día no ha llegado. */
 export async function tareaDeHoy() {
   const d = await uno('dias', hoy()), p = d?.principal;
   if (!p?.prueba) return null;
