@@ -125,4 +125,3 @@ export async function abrirHoja({ nota, ref, titulo, texto: inicial, extra, alGu
   hoja.showModal();
   campo.focus();
 }
-document.querySelector('#nueva').onclick = () => abrirHoja();

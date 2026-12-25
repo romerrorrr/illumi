@@ -119,7 +119,8 @@ async function bajarArchivos(arbol) {
   // Del muro para mirar bajan los últimos grupos y todo lo que gustó.
   const gusta = new Set((await todos('senales')).filter(s => s.mirar && (s.reaccion === 'encanta' || s.reaccion === 'si')).map(s => s.id));
   const mirar = (await todos('mirar')).sort((a, b) => b.id.localeCompare(a.id)).flatMap((g, n) => g.imagenes.filter(i => n < GRUPOS || gusta.has('mirar-' + i.id)).map(i => 'mirar/img/' + i.archivo));
-  for (const ruta of [...dias.slice(0, 1).flatMap(rutasDe), ...mirar, ...dias.slice(1).flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
+  const yo = (await todos('yo')).flatMap(g => g.temas.flatMap(t => t.imagenes.flat()));
+  for (const ruta of [...dias.slice(0, 1).flatMap(rutasDe), ...yo, ...mirar, ...dias.slice(1).flatMap(rutasDe), ...mios.filter(x => x.ruta).map(x => x.ruta), ...[...mios, ...notas, ...mesas].flatMap(n => (n.archivos || []).map(a => a.ruta)), ...ojo]) {
     if (tengo.has(ruta) || !arbol.has(ruta)) continue;
     await poner('archivos', { ruta, tipo: tipoDe(ruta), datos: await bajar(arbol.get(ruta)), subido: true });
     contar('datos');
@@ -146,7 +147,7 @@ export async function sincronizar() {
       for (const t of Object.keys(MIAS)) { const f = await subir(t); falla ??= f; }
       const arbol = await listar();
       await bajarDias(arbol);
-      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual', 'semanas', 'mirar']) await bajarTabla(t, arbol);
+      for (const t of [...Object.keys(MIAS), 'retos', 'rutas', 'ojo', 'anual', 'semanas', 'mirar', 'yo']) await bajarTabla(t, arbol);
       await usarReserva(arbol);
       contar('datos');
       await bajarArchivos(arbol);

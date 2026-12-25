@@ -1,4 +1,4 @@
-// Todo lo que llegó: cada referente que se ha mostrado, semana por semana, con lo que rom dijo de él y el resumen de la semana.
+// El Historial: cada referente que se ha mostrado, semana por semana, con lo que rom dijo de él y el resumen de la semana.
 import { cartelito } from './cartel.js';
 import { MITADES } from './feed.js';
 import { todos, urlDe } from './almacen.js';
@@ -12,7 +12,7 @@ export function lunesDe(fecha) {
 }
 
 const parrafos = s => [].concat(s.texto).map(t => h('p', {}, t));
-const resumen = s => h('section', { className: 'papel respuesta-tuya' }, dato('Tu semana'), h('h3', {}, s.titulo), ...parrafos(s),
+export const resumen = s => h('section', { className: 'papel respuesta-tuya' }, dato('Tu semana'), h('h3', {}, s.titulo), ...parrafos(s),
   s.decir && h('div', {}, dato('Así podrías decirlo'), h('p', { className: 'frase' }, s.decir)),
   h('div', {}, dato('Lo que cambia'), h('p', {}, s.cambia)));
 

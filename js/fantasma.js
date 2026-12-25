@@ -43,7 +43,7 @@ const celebrar = () => { for (let i = 0; i < 5; i++) { const a = -Math.PI * (.15
 
 /* ---------- dónde puede estar ---------- */
 const vista = document.querySelector('#vista'), mirador = document.querySelector('#mirador'), menu = document.querySelector('.menu'), chico = matchMedia('(orientation:landscape) and (max-height:540px)'), quieto = matchMedia('(prefers-reduced-motion:reduce)');
-const PAGINAS = ['feed', 'mirar', 'pared', 'cuaderno', 'hacer', 'ajustes', 'indice', 'ruta'];
+const PAGINAS = ['feed', 'mirar', 'pared', 'cuaderno', 'hacer', 'ajustes', 'indice', 'ruta', 'yo'];
 const cruza = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], caja = r => [r.left, r.top, r.right, r.bottom];
 /** Lo que se ve de una cosa. En Mirar, una imagen abierta no llena toda su caja. */
 function marco(e) {

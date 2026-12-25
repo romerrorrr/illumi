@@ -14,7 +14,7 @@ import { verTaller, alMostrar } from './estudio.js';
 import { verMesa, soltarMesa } from './mesa.js';
 import { medidas } from './quieta.js';
 import { verAyuda } from './ayuda.js';
-import './hoja.js';
+import { verYo } from './yo.js';
 import { pagina } from './fantasma.js';
 
 const $ = s => document.querySelector(s);
@@ -93,7 +93,7 @@ async function pintar() {
   const [ruta, marca] = hash.split('~'), [seccion, dato] = ruta.split('/');
   await cargar();
   const nodos = await ({
-    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ayuda: verAyuda, ojo: verOjo, mirar: verMirar, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato),
+    ver: () => verCartas(dato), leer: () => verLectura(dato), pared: () => verArchivo(dato), hacer: verHacer, cuaderno: () => verCuaderno(dato), indice: verIndice, ajustes: verAjustes, ayuda: verAyuda, ojo: verOjo, mirar: verMirar, ruta: () => verRuta(dato), taller: verTaller, mesa: () => verMesa(dato), yo: () => verYo(dato),
   }[seccion] || (() => verFeed(dato)))() || vacio();
   if (mio !== turno) return;
   const cambio = hash !== ultimoHash;
