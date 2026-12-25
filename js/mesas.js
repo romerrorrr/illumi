@@ -68,17 +68,17 @@ export async function crearProyecto(nombre, mas = {}) { const m = { ...await nue
 /** Sale del cuarto y queda en el Archivo, con todo lo suyo. */
 export const soltarProyecto = id => cambiarProyecto(id, { guardada: true, soltado: new Date().toISOString() });
 
-const nueva = async nombre => {
-  const creada = new Date().toISOString(), m = { id: 'm' + creada.replace(/\D/g, '').slice(0, 17), nombre, creada, piezas: [], archivos: [], trazos: [] };
+const nueva = async (nombre, mas = {}) => {
+  const creada = new Date().toISOString(), m = { id: 'm' + creada.replace(/\D/g, '').slice(0, 17), nombre, creada, piezas: [], archivos: [], trazos: [], ...mas };
   await guardarMesa(m);
   return m;
 };
 /** Crea una mesa ya llena y entra en ella. */
-export async function mesaCon(nombre, piezas) {
-  const m = await nueva(nombre);
+export async function mesaCon(nombre, piezas, mas) {
+  const m = await nueva(nombre, mas);
   // En dos columnas, cada cosa debajo de la más corta.
   const fondo = [0, 0];
-  const puestas = vestir(piezas).map(p => { const i = fondo[1] < fondo[0] ? 1 : 0, alto = p.alto || 60 + Math.ceil(p.texto.length / 26) * 25, y = fondo[i]; fondo[i] += alto + 32; return { w: 260, ...p, alto, x: i * 296, y }; });
+  const puestas = vestir(piezas).map(p => { const i = fondo[1] < fondo[0] ? 1 : 0, alto = p.alto || 60 + Math.ceil(p.texto.length / 26) * 25, y = fondo[i]; fondo[i] += alto + 32 + (p.tipo === 'foto' && p.texto ? 8 + Math.ceil(p.texto.length / 32) * 19 : 0); return { w: 260, ...p, alto, x: i * 296, y }; });
   await llevar(m.id, puestas, []);
   location.hash = '#mesa/' + m.id;
 }
