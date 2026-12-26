@@ -164,7 +164,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     const w = Math.max(cie.image.width, lam.image.width), h = Math.max(cie.image.height, lam.image.height), u = c.mat.uniforms;
     c.base?.dispose(); c.sol?.dispose();
     // La mesa se ve casi de canto desde la entrada: sin versiones reducidas, la madera titila.
-    const mas = ['mesas', 'capa4', 'papel'].includes(n) ? { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: n === 'mesas' ? 8 : 4 } : {};
+    const mas = ['mesas', 'capa2', 'capa4', 'papel'].includes(n) ? { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: n === 'mesas' ? 8 : 4 } : {};
     c.base = hoja(w, h, mas); sumar(c.base, [[cie, por('cielo')], [lam, por('lampara')]], ESCALA); u.base.value = c.base.texture;
     if (sol) { c.sol = hoja(sol.image.width, sol.image.height, mas); sumar(c.sol, [[sol, por('sol')]], ESCALA); u.sol.value = c.sol.texture; } else { c.sol = null; u.sol.value = negro; }
     for (const t of [cie, lam, sol]) t?.dispose();
@@ -244,6 +244,25 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   // Una pared que no se ve, para que ninguno se salga por la entrada. No cuenta para el dedo.
   const puerta = new Body({ mass: 0 }); puerta.addShape(new Box(new Vec3(4.5, 3, .5)), new Vec3(0, 2, 3.5)); mundo.addBody(puerta);
   for (const [x, y, rz] of [MESA_A, MESA_B]) { fijo(x, y, .724, .92, 2.05, .042, rz); for (const s of [-1, 1]) fijo(x - Math.sin(rz) * s * .82, y + s * .82, .35, .74, .06, .7, rz); }
+  // Objetos de cuarto.py. El mismo volumen guía al espíritu y a los cuerpos sueltos.
+  fijo(-.55,.62,.089,.175,.175,.178);
+  fijo(-.36,.55,.069,.144,.144,.138);
+  for (const [x,y,z] of [[-1.05,-.35,2.2],[1.12,-.45,2.28]]) {
+    fijo(x,y,z+.08,.34,.34,.16);
+    fijo(x,y,(z+.16+3.55)/2,.006,.006,3.55-z-.16);
+  }
+  fijo(-2.12,.95,.36,.32,.32,.72);
+  fijo(-2.12,.95,1.17,.69,.77,.92);
+  fijo(-2.02,2.22,.56,.8,.08,1.05);
+  fijo(-1.49,.33,.76,.17,.17,.03);
+  fijo(-1.54,.36,.96,.14,.11,.38);
+  fijo(-1.39,.29,1.24,.39,.08,.22,-.52);
+  fijo(-1.23,.19,1.26,.17,.17,.17);
+  fijo(-.87,.06,.86,.1,.1,.23);
+  fijo(-1.26,.1,.86,.1,.1,.23);
+  fijo(-.82,-.15,.80,.1,.1,.11);
+  fijo(.85,.005,.86,.1,.1,.23);
+  fijo(1.4,-1.07,.8,.1,.1,.11);
   fijo(.08, 1.632, .09, 1.62, 1.14, .182);
   for (const z of [.12, .52, .92, 1.36, 1.8, 2.2]) fijo(1.47, 2.25, z, 1.04, .34, .03);
   fijo(1.47, 2.3, .3, 1, .28, .33); fijo(1.32, 2.3, .7, .68, .28, .33); fijo(1.24, 2.33, 1.07, .54, .2, .27); fijo(1.72, 2.33, 1.51, .46, .2, .27); fijo(1.65, 2.25, 2.26, .42, .32, .1);
@@ -365,8 +384,11 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     lista = [...todos.values()];
     for (const [id, b] of nombres) if (!todos.has(id) || todos.get(id).terminado) { b.remove(); nombres.delete(id); }
     for (const d of lista) if (d.tam === 'g' && !d.terminado) { let b = nombres.get(d.id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span')); b.onclick = () => acercar(todos.get(d.id)); letreros.append(b); nombres.set(d.id, b); } b.firstChild.textContent = d.nombre; }
-    repartir(); acomodarTodos(true); if (!llegaron) { llegaron = true; espiritu.empezar(); mundo.addBody(cuerpoE); } revuelto(); if (nuevos.length) porGuardar = true; despertar();
-    if (todos.has(nuevo) && !viaje) presentar(todos.get(nuevo));
+    repartir(); acomodarTodos(true); if (!llegaron) { llegaron = true; espiritu.empezar(); visita(); mundo.addBody(cuerpoE); } revuelto(); if (nuevos.length) porGuardar = true; despertar();
+    if (todos.has(nuevo) && !viaje) {
+      presentar(todos.get(nuevo));
+      espiritu.observar(() => todos.get(nuevo)?.b.position);
+    }
   }
   /** Al nacer uno, la vista se gira hacia él y por un momento dice qué es. */
   let recien = null;
@@ -455,7 +477,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     for (const a of PAREDES) {
       const mio = mios.get(a.n), clave = mio?.vacio ? 'vacio' : mio?.src || a.f, ya = cuelga.get(a.n);
       if (ya?.clave === clave) continue;
-      if (ya) { escena.remove(ya.grupo); for (const m of ya.grupo.children) m.geometry.dispose(); ya.t?.dispose(); }
+      if (ya) { escena.remove(ya.grupo); for (const m of ya.grupo.children) m.geometry.dispose(); ya.imagen?.dispose(); ya.t?.dispose(); }
       const c = { clave, grupo: new Group(), a, cuando: mio?.src ? mio.cuando || '0' : '' }; cuelga.set(a.n, c);
       if (clave === 'vacio') { c.w = a.w; c.h = a.w * 1.3; apilar(); despertar(); continue; }
       tex.loadAsync(mio?.src || new URL('afiches/' + a.f, import.meta.url).href).then(t => {
@@ -465,9 +487,11 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
         const pega = (geo, mat, dx, dy, dz, r = 0) => { const m = new Mesh(geo, mat); m.position.set(dx, dy, dz); m.rotation.z = r; c.grupo.add(m); return m; };
         const s = pega(new PlaneGeometry(w * 1.16, h * 1.12), mSombra, .012, -.018, .001); s.renderOrder = 0;
         if (marco) pega(new BoxGeometry(w + .05, h + .05, .02), mMarco, 0, 0, .012);
-        pega(new PlaneGeometry(w, h), papel(t), 0, 0, marco ? .0235 : .0025);
+        c.imagen = papel(t);
+        pega(new PlaneGeometry(w, h), c.imagen, 0, 0, marco ? .0235 : .0025);
         if (!marco) for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) if (y > 0 || (a.n * 7 + x) % 5 > 1) pega(new PlaneGeometry(.056, .02), mCinta, x * (w / 2 - .012), y * (h / 2 - .008), .0037, -x * y * (.55 + (a.n * 13 % 7) * .08));
         apilar(); escena.add(c.grupo); despertar();
+        if (ya && mio?.src) espiritu.observar(() => cuelga.get(a.n) === c ? c.p : null);
       }).catch(() => {});
     }
   }
@@ -550,7 +574,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   const NO_PASA = [...OCUPA.piso.filter(o => o[2] !== .3 || o[0] < 0).map(([x, y, r]) => [x, -y, r]), ...[MESA_A, MESA_B].flatMap(([x, y, rz]) => [-1, 1].map(s => [x - Math.sin(rz) * s * .82, -(y + s * .82), .37, .04])), [.08, -1.632, .81, .57], [1.47, -2.25, .55, .2], [DERECHA - .2, -.535, .2, 1.5]];
   // Los sitios que le gustan (x, z, altura): el borde de la ventana, las mesas y el banco, la cabeza del daruma grande y la repisa, dónde esconderse y los papeles del piso.
   const mesa_ = (m, x, y) => { const [a, b] = enMesa(m, x, y); return [a, -b, .745]; };
-  const SITIOS_ = { ventana: [-.3, .2, .75, 1.3].map(z => [-2.61, z, .55]), mesa: [mesa_(MESA_A, .1, -.2), mesa_(MESA_A, .38, -.55), mesa_(MESA_A, .36, .55), mesa_(MESA_B, -.36, -.72), mesa_(MESA_B, -.1, .42), [.62, 1.05, .491]], vista: [[0, VIEJO.p.z + .06, VIEJO.p.y + VIEJO.h], [1.3, -2.17, 1.815]], escondite: [[.55, -1.98, .182], [-.55, -1.98, .182], [-.45, -.86, 0]], papeles: [[-.28, 1.12, 0], [.1, 1.28, 0], [-.42, .92, 0]] };
+  const SITIOS_ = { ventana: [-.3, .2, .75, 1.3].map(z => [-2.61, z, .55]), mesa: [mesa_(MESA_A, .1, -.2), mesa_(MESA_A, .38, -.55), mesa_(MESA_A, .36, .55), mesa_(MESA_B, -.36, -.72), mesa_(MESA_B, -.1, .42), mesa_(MESA_B, .24, -.45), mesa_(MESA_B, -.06, .69), [.545, 1.05, .491]], vista: [[0, VIEJO.p.z + .06, VIEJO.p.y + VIEJO.h], [1.3, -2.17, 1.815]], escondite: [[.55, -1.98, .182], [-.55, -1.98, .182], [-.45, -.86, 0]], papeles: [[-.28, 1.12, 0], [.1, 1.28, 0], [-.42, .92, 0]] };
   const rayo2 = (a, b) => { let k = null; mundo.raycastAll(desde.copy(a), hasta.copy(b), {}, x => { if (x.body === suelo && (!k || x.distance < k.distance)) k = { distance: x.distance, y: x.hitPointWorld.y }; }); return k; };
   // Un toquecito del espíritu mece al daruma, pero no lo cambia de sitio: al rato queda donde estaba.
   const mecidos = new Map();
@@ -588,6 +612,14 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   /* ---------- cámara ---------- */
   // Si el equipo se queda corto baja la nitidez, pero solo mientras algo se mueve: en reposo siempre se ve nítido.
   const NITIDO = 2; let calidad = NITIDO, puesta = NITIDO, previo = 0, sirve = true, reposo = 0, cuadros = [], antes = 0, resto = 0, maxYaw = .4, maxPit = .05;
+  function visita() {
+    if (quieto || !llegaron) return;
+    try {
+      const ahora = Date.now(), ultima = Number(localStorage.getItem('illumi.taller.visita'));
+      if (ultima && ahora - ultima >= 4 * 3600000) espiritu.bienvenida();
+      localStorage.setItem('illumi.taller.visita', String(ahora));
+    } catch {} // Funciona también sin almacenamiento local.
+  }
   function enfocar(q) { puesta = q; pintor.setPixelRatio(Math.min(devicePixelRatio, q)); pintor.setSize(W, H, false); }
   function medir() {
     W = caja.clientWidth || 1; H = caja.clientHeight || 1;
@@ -786,7 +818,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     /** Un brinco de alegría. */
     brincar(id) { const d = todos.get(id); if (!d || quieto) return; d.b.wakeUp(); d.b.velocity.y = 1.6; d.b.angularVelocity.set(0, 0, 1.5); despertar(); },
     /** Al volver de un proyecto la cámara sube; al salir del Taller deja de dibujar. */
-    mostrar(si) { if (!si && porGuardar) guardarSitios(); visible = si; antes = 0; if (si) { sinTocar = 0; medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
+    mostrar(si) { if (!si && porGuardar) guardarSitios(); if (visible !== si && si) visita(); visible = si; antes = 0; if (si) { sinTocar = 0; medir(); ponerHora(); if (viaje?.t === 1) regresar(); } },
     pruebas: { espiritu, arte, cuadro, escena, rayo(x, y) { apuntar({ clientX: x, clientY: y }); return [lejosFijo()?.d, daruma()?.id, daruma()?.tam]; }, mundo, lista: () => lista, giro, camara, pintor, todos, despertar },
   };
 }
