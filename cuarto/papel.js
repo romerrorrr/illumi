@@ -82,11 +82,12 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
     const costo = new Float32Array(NX * NZ).fill(Infinity), de = new Int32Array(NX * NZ).fill(-1), ver = [[0, a, b]]; costo[id(a, b)] = 0;
     while (ver.length) {
       let m = 0; for (let i = 1; i < ver.length; i++) if (ver[i][0] < ver[m][0]) m = i; const [, i, j] = ver.splice(m, 1)[0]; if (i === c && j === d) break;
-      for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const p = i + u, q = j + v; if ((!u && !v) || p < 0 || q < 0 || p >= NX || q >= NZ) continue; const [x, z] = sitio(p, q); if (!libre(x, z, l, r) && !(p === c && q === d) && Math.hypot(p - a, q - b) > 1.5) continue; const k = costo[id(i, j)] + Math.hypot(u, v); if (k < costo[id(p, q)] - 1e-4) { costo[id(p, q)] = k; de[id(p, q)] = id(i, j); ver.push([k + Math.hypot(p - c, q - d), p, q]); } }
+      for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const p = i + u, q = j + v; if ((!u && !v) || p < 0 || q < 0 || p >= NX || q >= NZ) continue; const [x, z] = sitio(p, q); if (!libre(x, z, l, r)) continue;
+        if (u && v && (!libre(x-u*CELDA,z,l,r) || !libre(x,z-v*CELDA,l,r))) continue; const k = costo[id(i, j)] + Math.hypot(u, v); if (k < costo[id(p, q)] - 1e-4) { costo[id(p, q)] = k; de[id(p, q)] = id(i, j); ver.push([k + Math.hypot(p - c, q - d), p, q]); } }
     }
     if (de[id(c, d)] < 0) return null;
     const P = [[x1, z1]]; for (let k = de[id(c, d)]; k >= 0 && k !== id(a, b); k = de[k]) P.push(sitio(k % NX, Math.floor(k / NX))); P.push([x0, z0]); P.reverse();
-    const recto = (p, q) => { const m = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .04); for (let i = 4; i < m; i++) if (!libre(mezcla(p[0], q[0], i / m), mezcla(p[1], q[1], i / m), l, r)) return false; return true; };
+    const recto = (p, q) => { if (!sala.tramo(V(p[0],0,p[1]), V(q[0],0,q[1]))) return false; const m = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .04); for (let i = 1; i <= m; i++) if (!libre(mezcla(p[0], q[0], i / m), mezcla(p[1], q[1], i / m), l, r)) return false; return true; };
     const R = [P[0]]; for (let i = 0; i < P.length - 1;) { let j = P.length - 1; while (j > i + 1 && !recto(P[i], P[j])) j--; R.push(P[j]); i = j; } return R;
   }
 
@@ -105,13 +106,14 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
   /** Camina sobre sus esquinas, como se camina un mueble pesado pero ligerito. */
   const andar = (x, z, vel = .26) => { let P = null, i = 1, k = 0; return dt => {
     if (!P) { P = d.p.y > .05 ? [[d.p.x, d.p.z], [x, z]] : camino(d.p.x, d.p.z, x, z); if (!P) return 'no'; }
-    k += dt; const [px, pz] = P[i], dx = px - d.p.x, dz = pz - d.p.z, l = Math.hypot(dx, dz), ult = i === P.length - 1; if (l < (ult ? .03 : .10)) { if (ult) return true; i++; return false; } if (k > 14) return 'no';
+    k += dt; const [px, pz] = P[i], dx = px - d.p.x, dz = pz - d.p.z, l = Math.hypot(dx, dz), ult = i === P.length - 1; if (l < (ult ? .03 : .035)) { if (ult) return true; i++; return false; } if (k > 14) return 'no';
     const g = girar(Math.atan2(dx, dz), dt); d.guia = V(px, d.p.y + .12, pz); d.meta = vel * acotar(1.2 - g, .05, 1) * (ult ? acotar(l / .14, .3, 1) : 1); return false; }; };
   const brinco = (alto = 1.2) => { let k = 1; return () => { if (d.alza > .002 || d.va > 0) return false; if (k-- > 0) { d.va = alto; d.vchata += 3; return false; } return true; }; };
   /** Una curva por el aire hasta ese sitio que no choque con nada, o nada si no hay. */
   function vuelo(x, y, z) {
     const a = d.p.clone(), b = V(x, y, z), alto = Math.max(a.y, b.y);
-    for (const h of [.35, .55, .8, 1.05, 1.3]) { const s = a.clone().lerp(b, .22).setY(alto + h), e = a.clone().lerp(b, .72).setY(mezcla(alto + h, b.y, .35)), c = new CatmullRomCurve3([a, s, e, b], false, 'catmullrom', .5), Q = c.getPoints(18).map(q => q.setY(q.y + .15)); if (Q.every((q, i) => !i || sala.pasa(Q[i - 1], q)) && Q.every((q, i) => i < 2 || i > 16 || dar.every(o => Math.hypot(o.x - q.x, o.y + o.h * .5 - q.y, o.z - q.z) > o.h * .5 + .13))) return c; }
+    for (const h of [.35, .55, .8, 1.05, 1.3]) { const s = a.clone().lerp(b, .22).setY(alto + h), e = a.clone().lerp(b, .72).setY(mezcla(alto + h, b.y, .35)), c = new CatmullRomCurve3([a, s, e, b], false, 'catmullrom', .5), Q = c.getPoints(18).map(q => q.setY(q.y + .15)); if (Q.every((q, i) => !i || (sala.pasa(Q[i - 1], q) &&
+        sala.tramo(c.getPoint((i-1)/18), c.getPoint(i/18), .11 + .15 * Math.sin(Math.PI*(i-1)/17)))) && Q.every((q, i) => i < 2 || i > 16 || dar.every(o => Math.hypot(o.x - q.x, o.y + o.h * .5 - q.y, o.z - q.z) > o.h * .5 + .13))) return c; }
     return null;
   }
   /** Se desdobla en avioncito: sube aleteando y baja planeando. */
@@ -133,7 +135,7 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
   const porAire = (x, y, z) => [mirar(() => V(x, y + .3, z)), espera(.7), voltear(() => ({ x, z })), poner({ agacha: .9, manoL: -.25, manoR: -.25 }), espera(.42), mirar(null), poner({ agacha: 0, manoL: .5, manoR: .5 }), volar(x, y, z), poner({ agacha: .45 }), espera(.16), poner({ agacha: 0 }), espera(.6)];
   /** Cómo llegar: caminando si está cerca en el piso; si no, volando. */
   function llegar([x, z, y = 0], vel) {
-    if (Math.hypot(x - d.p.x, z - d.p.z, y - d.p.y) < .08) return []; if (!cabe(x, z, y) || y && !plano(x, z, y)) return null;
+    if (Math.hypot(x - d.p.x, z - d.p.z, y - d.p.y) < .08) return []; if (!sala.tramo(V(x,y,z), V(x,y,z)) || !cabe(x, z, y) || !plano(x, z, y)) return null;
     if (!y && enPiso() && Math.hypot(x - d.p.x, z - d.p.z) < 1.7 && camino(d.p.x, d.p.z, x, z)) return [mirar(null), andar(x, z, vel)];
     return porAire(x, y, z);
   }
@@ -192,11 +194,17 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
         return [...porAire(c.x, c.y, c.z).slice(0, -3), ya(() => { d.sobre = o.d; sala.toque(o.d, Math.sin(d.rumbo) * .5, Math.cos(d.rumbo) * .5); }), poner({ agacha: .5, manoL: .8, manoR: .8 }), espera(.7), poner({ agacha: 0, manoL: 0, manoR: 0 }), espera(.6), voltear(frente(entre(-.4, .4))), mirar(() => V(o.d.b.position.x, o.d.b.position.y - .3, o.d.b.position.z + .3)), espera(1.6), mirar('yo'), espera(1.2), ...(azar() < .5 ? [saludo()] : []), mirar(null), espera(entre(5, 9))];
       } return null;
     },
+    // Se acerca al borde del banco y mira los papeles a sus pies.
+    banco() {
+      const a = llegar([.62, 1.05, .491]);
+      return a && [...a, voltear(() => ({ x: .1, z: 1.28 })), mirar(() => V(.1, .01, 1.28)),
+        poner({ cae: .28, ladea: .17 }), espera(2), poner({ cae: 0, ladea: 0 }), mirar(null), espera(.5)];
+    },
     saluda: () => [mirar('yo'), voltear(frente()), espera(.7), saludo(), espera(1), mirar(null)],
   };
   /** Escoge qué hacer, sin repetir lo último. De noche le da más sueño. */
   function elegir() {
-    const h = new Date().getHours(), noche = h >= 22 || h < 6, l = [['ventana', 2.4], ['afiches', 2], ['asoma', 2], ['duerme', noche ? 4 : 1.4], ['daruma', 1.5], ['empuja', 1.5], ['monta', 1.7], ['papeles', 1.3], ['pasea', 1.2], ['saluda', .6]].filter(([k]) => k !== d.hizo).map(([k, p]) => [k, azar() ** (1 / p)]).sort((a, b) => b[1] - a[1]);
+    const h = new Date().getHours(), noche = h >= 22 || h < 6, l = [['ventana', 2.4], ['afiches', 2], ['asoma', 2], ['duerme', noche ? 4 : 1.4], ['daruma', 1.5], ['empuja', 1.5], ['monta', 1.7], ['papeles', 1.3], ['banco', 1], ['pasea', 1.2], ['saluda', .6]].filter(([k]) => k !== d.hizo).map(([k, p]) => [k, azar() ** (1 / p)]).sort((a, b) => b[1] - a[1]);
     if (d.interes) { const q = d.interes; d.interes = null; const k = uno(['daruma', 'empuja']), p = planes[k](q) || planes.daruma(q); if (p) { d.plan = p; d.hizo = k; return; } }
     for (const [k] of l) { const p = planes[k](); if (p?.length) { d.plan = p; d.hizo = k; return; } } d.pausa = entre(3, 6);
   }
@@ -273,6 +281,7 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
     if (!d.fis) C.seguir(d.p.x, d.p.y + (d.sube ? d.centro.y - d.p.y : d.alza + MEDIO), d.p.z, d.nuevo ? 0 : dt); C.tapa(!d.sobre, d.esta.duerme < .5);
   }
   function decidir(dt) {
+    const origen = d.p.clone();
     d.meta = 0; d.guia = null; const duerme = sueno && !d.plan;
     if (d.plan) { const r = d.plan[0](dt); if (r === 'no') { d.plan = null; Object.assign(d.quiere, POSE); d.mira = null; d.brisa = d.aletea = 0; d.pausa = 1; } else if (r) { d.plan.shift(); if (!d.plan.length) { d.plan = null; d.pausa = entre(8, 18); } } }
     else if (duerme) d.quiere.duerme = 1; else { if (d.quiere.duerme) d.quiere.duerme = 0; if ((d.pausa -= dt) < 0) elegir(); }
@@ -291,6 +300,16 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
     }
     // Si uno le quedó encajado al lado, se hace a un ladito.
     else if (!d.v && !d.quiere.vuela && !d.sobre && !d.empuja && !d.alza) for (const o of dar) { const x = d.p.x - o.x, z = d.p.z - o.z, l = Math.hypot(x, z), f = o.h * .43 + ANCHO * .5 - l; if (f < .002 || Math.abs(o.y - d.p.y) > .2) continue; const k = Math.min(f, .16 * dt), u = l > .01 ? x / l : 1, w = l > .01 ? z / l : 0; if (d.p.y > .05 && !plano(d.p.x + u * .05, d.p.z + w * .05, d.p.y)) continue; d.p.x += u * k; d.p.z += w * k; d.fase += k / .06; d.anda = Math.max(d.anda, .45); }
+    // Incluye el desplazamiento lateral, la inercia y los empujones.
+    if (!d.sobre && !d.p.equals(origen) && (!sala.tramo(origen, d.p) ||
+        (origen.y > .05 && origen.y === d.p.y && !d.quiere.vuela && !plano(d.p.x,d.p.z,d.p.y)))) {
+      d.p.copy(origen);
+      d.v = d.meta = d.aletea = 0;
+      d.plan = d.empuja = d.mira = null;
+      Object.assign(d.quiere, POSE);
+      d.pausa = .4;
+      if (d.p.y > .05 && !plano(d.p.x,d.p.z,d.p.y)) d.plan = salir();
+    }
     d.fase += d.v * dt / .17; d.anda = mezcla(d.anda, d.v > .03 ? 1 : 0, 1 - Math.exp(-dt * 8)); if (d.anda < .004) d.anda = 0;
     if (d.va || d.alza) { d.va -= 7 * dt; d.alza += d.va * dt; if (d.alza <= 0) { d.vchata -= 2; d.alza = d.va = 0; } }
   }
@@ -333,7 +352,7 @@ export function vida(arte, sala, luzEn, { quieto = false, azar = Math.random } =
     t += dt; dar = sala.darumas(); mover(dt); posar(dt); return true;
   }
   /** Al llegar ya está en el cuarto, en alguno de sus sitios. */
-  function empezar() { dar = sala.darumas(); const s = [...sala.sitios.mesa, ...sala.sitios.ventana].sort(() => azar() - .5).find(([x, z, y]) => cabe(x, z, y) && plano(x, z, y)) || [...(punto() || [-.5, .9]), 0]; d.p.set(s[0], s[2], s[1]); const c = frente(entre(-.4, .4))(); d.rumbo = Math.atan2(c.x - d.p.x, c.z - d.p.z); d.nuevo = true; d.plan = d.sobre = d.empuja = d.sube = null; Object.assign(d.quiere, POSE); arte.todo.visible = arte.eco.visible = true; posar(0); }
+  function empezar() { dar = sala.darumas(); const s = [...sala.sitios.mesa, ...sala.sitios.ventana].sort(() => azar() - .5).find(([x, z, y]) => sala.tramo(V(x,y,z), V(x,y,z)) && cabe(x, z, y) && plano(x, z, y)) || [...(punto() || [-.5, .9]), 0]; d.p.set(s[0], s[2], s[1]); const c = frente(entre(-.4, .4))(); d.rumbo = Math.atan2(c.x - d.p.x, c.z - d.p.z); d.nuevo = true; d.plan = d.sobre = d.empuja = d.sube = null; Object.assign(d.quiere, POSE); arte.todo.visible = arte.eco.visible = true; posar(0); }
   return { grupo: [d], paso, empezar, planes, llegar, calma: () => !d.fis && !d.sube && !d.empuja && !d.v && !d.alza && !d.quiere.vuela && d.cambia < .12 && d.anda < .05, volverALuz() { d.nuevo = true; posar(0); }, dormidos: () => sueno === 1 && !d.plan && !d.fis && !d.sube && d.esta.duerme > .995, asustar() { asustar(d.p.x, d.p.z + .1, true); }, golpe, fisico: () => !!(d.fis || d.sube || d.empuja),
     /** Lo levantas con el dedo y lo sueltas: baja planeando, o rueda si lo lanzas. */
     agarrar() { soltarse('mano'); d.vchata += 2; }, soltar(rapidez) { if (d.fis?.modo === 'mano') { soltarse(rapidez > 1.7 ? 'rueda' : 'planea'); d.mira = null; } } };
