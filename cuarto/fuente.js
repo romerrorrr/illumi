@@ -1,3 +1,4 @@
+import { espacio } from './espacio.js';
 // El taller en 3D. La luz del cuarto se calculó antes, vista desde la entrada, en tres partes (cielo, sol y lámparas) que se
 // suman según la hora del celular. Los darumas son lo único que se mueve: tienen peso, chocan y se vuelven a parar.
 import { WebGLRenderer, Scene, Group, PerspectiveCamera, OrthographicCamera, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Raycaster, Mesh, InstancedMesh,
@@ -67,7 +68,7 @@ const F_CUARTO = `varying vec4 q; varying vec3 w; varying vec2 v; uniform sample
       bool der = w.x > 0.; vec3 c = der ? vec3(${MESA_B.join(', ')}) : vec3(${MESA_A.join(', ')}); vec2 d = vec2(w.x, -w.z) - c.xy;
       vec2 t = vec2(((cos(c.z) * d.x + sin(c.z) * d.y) + .5) * .5 + (der ? .5 : 0.), (cos(c.z) * d.y - sin(c.z) * d.x) / 2.1 + .5);
       vec3 y = texture2D(tabla, t).rgb, ys = texture2D(tablaSol, t).rgb, n = normalize(cross(dFdx(w), dFdy(w)));
-      if (abs(n.y) > .6) { x = y; xs = ys; }
+      if (abs(n.y) > .6 && t.y >= 0. && t.y <= 1. && abs(t.x - (der ? .75 : .25)) < .25) { x = y; xs = ys; }
     #endif
     x = pow(x, vec3(2.2)) * escala;
     if (conSol > 0.) { vec4 s = aSol * vec4(w, 1.); x += pow(xs, vec3(2.2)) * escala * mix(.18, 1., tapa(viva, s.xyz * .5 + .5, .004)); }
@@ -163,7 +164,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
     const w = Math.max(cie.image.width, lam.image.width), h = Math.max(cie.image.height, lam.image.height), u = c.mat.uniforms;
     c.base?.dispose(); c.sol?.dispose();
     // La mesa se ve casi de canto desde la entrada: sin versiones reducidas, la madera titila.
-    const mas = n === 'mesas' ? { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: 8 } : {};
+    const mas = ['mesas', 'capa4', 'papel'].includes(n) ? { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: n === 'mesas' ? 8 : 4 } : {};
     c.base = hoja(w, h, mas); sumar(c.base, [[cie, por('cielo')], [lam, por('lampara')]], ESCALA); u.base.value = c.base.texture;
     if (sol) { c.sol = hoja(sol.image.width, sol.image.height, mas); sumar(c.sol, [[sol, por('sol')]], ESCALA); u.sol.value = c.sol.texture; } else { c.sol = null; u.sol.value = negro; }
     for (const t of [cie, lam, sol]) t?.dispose();
@@ -234,7 +235,11 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   mundo.defaultContactMaterial.friction = .5; mundo.defaultContactMaterial.restitution = .18; mundo.defaultContactMaterial.contactEquationStiffness = 5e6;
   const suelo = new Body({ mass: 0 });
   /** Una caja fija, con las medidas de Blender: centro, ancho, fondo, alto y giro. */
-  const fijo = (x, y, z, w, d, h, rz = 0) => suelo.addShape(new Box(new Vec3(w / 2, h / 2, d / 2)), new Vec3(x, z, -y), new Giro().setFromEuler(0, rz, 0));
+  const volumen = espacio();
+  const fijo = (x, y, z, w, d, h, rz = 0) => {
+    volumen.agregar(x, z, -y, w, d, h, rz);
+    suelo.addShape(new Box(new Vec3(w / 2, h / 2, d / 2)), new Vec3(x, z, -y), new Giro().setFromEuler(0, rz, 0));
+  };
   fijo(0, 0, -.5, 9, 14, 1); fijo(0, 0, 4.05, 9, 14, 1); fijo(0, FONDO + .5, 2, 9, 1, 6); fijo(-DERECHA - .5, 0, 2, 1, 14, 6); fijo(DERECHA + .5, 0, 2, 1, 14, 6);
   // Una pared que no se ve, para que ninguno se salga por la entrada. No cuenta para el dedo.
   const puerta = new Body({ mass: 0 }); puerta.addShape(new Box(new Vec3(4.5, 3, .5)), new Vec3(0, 2, 3.5)); mundo.addBody(puerta);
@@ -545,7 +550,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
   const NO_PASA = [...OCUPA.piso.filter(o => o[2] !== .3 || o[0] < 0).map(([x, y, r]) => [x, -y, r]), ...[MESA_A, MESA_B].flatMap(([x, y, rz]) => [-1, 1].map(s => [x - Math.sin(rz) * s * .82, -(y + s * .82), .37, .04])), [.08, -1.632, .81, .57], [1.47, -2.25, .55, .2], [DERECHA - .2, -.535, .2, 1.5]];
   // Los sitios que le gustan (x, z, altura): el borde de la ventana, las mesas y el banco, la cabeza del daruma grande y la repisa, dónde esconderse y los papeles del piso.
   const mesa_ = (m, x, y) => { const [a, b] = enMesa(m, x, y); return [a, -b, .745]; };
-  const SITIOS_ = { ventana: [-.3, .2, .75, 1.3].map(z => [-2.62, z, .55]), mesa: [mesa_(MESA_A, .1, -.2), mesa_(MESA_A, .38, -.55), mesa_(MESA_A, .36, .55), mesa_(MESA_B, -.36, -.72), mesa_(MESA_B, -.1, .42), [.62, 1.05, .491]], vista: [[0, VIEJO.p.z + .06, VIEJO.p.y + VIEJO.h], [1.3, -2.17, 1.815]], escondite: [[.55, -1.98, .182], [-.55, -1.98, .182], [-.45, -.86, 0]], papeles: [[-.28, 1.12, 0], [.1, 1.28, 0], [-.42, .92, 0]] };
+  const SITIOS_ = { ventana: [-.3, .2, .75, 1.3].map(z => [-2.61, z, .55]), mesa: [mesa_(MESA_A, .1, -.2), mesa_(MESA_A, .38, -.55), mesa_(MESA_A, .36, .55), mesa_(MESA_B, -.36, -.72), mesa_(MESA_B, -.1, .42), [.62, 1.05, .491]], vista: [[0, VIEJO.p.z + .06, VIEJO.p.y + VIEJO.h], [1.3, -2.17, 1.815]], escondite: [[.55, -1.98, .182], [-.55, -1.98, .182], [-.45, -.86, 0]], papeles: [[-.28, 1.12, 0], [.1, 1.28, 0], [-.42, .92, 0]] };
   const rayo2 = (a, b) => { let k = null; mundo.raycastAll(desde.copy(a), hasta.copy(b), {}, x => { if (x.body === suelo && (!k || x.distance < k.distance)) k = { distance: x.distance, y: x.hitPointWorld.y }; }); return k; };
   // Un toquecito del espíritu mece al daruma, pero no lo cambia de sitio: al rato queda donde estaba.
   const mecidos = new Map();
@@ -561,7 +566,7 @@ export async function montar(caja, { alTocar, alPintar, alAcercar, alDesordenar,
       if (k === 1) { p.copy(m.p); d.b.quaternion.copy(m.q); d.b.velocity.setZero(); d.b.angularVelocity.setZero(); d.b.sleep(); d.puesto = false; mecidos.delete(d); acomodarTodos(false); }
     }
   }
-  const pA = new Vector3(), pB = new Vector3(), espiritu = vida(arte, { ocupado: NO_PASA, sitios: SITIOS_, camara, toque: toque_, cuerpo: peso,
+  const pA = new Vector3(), pB = new Vector3(), espiritu = vida(arte, { tramo: volumen.pasa, ocupado: NO_PASA, sitios: SITIOS_, camara, toque: toque_, cuerpo: peso,
     // La punta de su cabeza y hacia dónde apunta.
     cima(d) { if (!todos.has(d.id)) return null; const p = d.b.position, k = (.985 - CM) * d.h; d.b.quaternion.vmult(arriba, uu); return { x: p.x + uu.x * k, y: p.y + uu.y * k, z: p.z + uu.z * k, ux: uu.x, uy: uu.y, uz: uu.z }; },
     /** Lo va a correr un poquito: se acuerda de dónde lo dejaste tú, y ese es el lugar que se guarda. */
